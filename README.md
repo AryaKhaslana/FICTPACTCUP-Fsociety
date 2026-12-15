@@ -29,5 +29,10 @@ Berikut adalah daftar API yang sudah berjalan dengan sistem keamanan JWT (Bearer
 5. Sinkronisasi Database: `npx prisma db push`
 6. Jalankan server: `npm run dev`
 
+
+
+
+
+
 ---
-*Built with passion and lots of caffeine by Fsociety Team (Arya, Fatih, Naraya, Nawfal).*
+*Built with passion and lots of caffeine by Fsociety Team (Arya, Fatih, Naraya, Nawfal) bismillah menang.*
