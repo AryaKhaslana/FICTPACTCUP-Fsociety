@@ -30,9 +30,5 @@ Berikut adalah daftar API yang sudah berjalan dengan sistem keamanan JWT (Bearer
 6. Jalankan server: `npm run dev`
 
 
-
-
-
-
 ---
-*Built with passion and lots of caffeine by Fsociety Team (Arya, Fatih, Naraya, Nawfal) bismillah menang.*
+*Built with passion and lots of caffeine by Fsociety Team (Arya, Fatih, Naraya, Nawfal) bismillah menang*
