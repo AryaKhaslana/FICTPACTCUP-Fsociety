@@ -9,7 +9,7 @@ Repository ini berisi *source code* untuk **Backend API**, sistem otentikasi, da
 - **Framework:** Next.js (App Router)
 - **Database ORM:** Prisma
 - **Authentication:** JWT (JSON Web Tokens) via `jose`
-- **Security:** bcryptjs (Password Hashing)
+- **Security:** bcryptjs (Password Hashing)a
 
 ## 🔐 Core API Routes (Ready to Use)
 Berikut adalah daftar API yang sudah berjalan dengan sistem keamanan JWT (Bearer Token):
