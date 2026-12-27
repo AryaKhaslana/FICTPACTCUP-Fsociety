@@ -65,7 +65,7 @@ export async function getStudentDashboardData(userId) {
             },
           },
         },
-        orderBy: { updatedAt: 'desc' },
+        orderBy: { submittedAt: 'desc' },
       }),
       prisma.submission.findMany({
         where: {
@@ -80,7 +80,7 @@ export async function getStudentDashboardData(userId) {
             },
           },
         },
-        orderBy: { updatedAt: 'desc' },
+        orderBy: { submittedAt: 'desc' },
         take: 10,
       }),
     ]);
@@ -137,7 +137,7 @@ export async function getUmkmDashboardData(userId) {
           quest: { include: { category: true } },
           student: { select: { id: true, username: true, avatarUrl: true, bio: true } },
         },
-        orderBy: { updatedAt: 'desc' },
+        orderBy: { submittedAt: 'desc' },
       }),
       prisma.quest.findMany({
         where: { creatorId: Number(userId) },
@@ -269,7 +269,7 @@ export async function getLeaderboardSafe(period = 'all') {
         submissions: {
           where: {
             status: 'APPROVED',
-            ...(cutoff ? { updatedAt: { gte: cutoff } } : {}),
+            ...(cutoff ? { submittedAt: { gte: cutoff } } : {}),
           },
           select: { id: true, quest: { select: { rewardXp: true } } },
         },

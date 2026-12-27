@@ -43,7 +43,6 @@ model User {
   lokasi         String?
 
   createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt @default(now())
 
   questsCreated    Quest[]           @relation("QuestCreator")
   submissions      Submission[]
@@ -77,7 +76,6 @@ model Quest {
   rewardXp    Int
   status      QuestStatus @default(OPEN)
   createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt @default(now())
 
   creator    User   @relation("QuestCreator", fields: [creatorId], references: [id])
   creatorId  Int
@@ -94,7 +92,6 @@ model Submission {
   umkmReview  String?          @db.Text
   rating      Int?
   submittedAt DateTime         @default(now())
-  updatedAt   DateTime         @updatedAt @default(now())
 
   quest     Quest @relation(fields: [questId], references: [id])
   questId   Int
