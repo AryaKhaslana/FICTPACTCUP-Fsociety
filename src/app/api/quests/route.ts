@@ -1,72 +1,157 @@
-import { NextResponse } from "next/server";
-import { PrismaClient } from "@prisma/client";
-import { cookies } from "next/headers";
-import jwt from "jsonwebtoken"; // Jangan lupa import jwt bro
+import prisma from '@/lib/prisma';
+import { apiOk, apiError, requireAuth } from '@/lib/api';
+import { getDemoStore, isDbUnreachable, demoHydrateQuest } from '@/lib/demoStore';
 
-const prisma = new PrismaClient();
+const CATEGORY_MAP: Record<string, string> = {
+  'Video Editing': 'Video Editing',
+  Editing: 'Video Editing',
+  'Web Dev': 'Web Development',
+  'Web Development': 'Web Development',
+  'UI/UX': 'UI/UX Design',
+  'UI/UX Design': 'UI/UX Design',
+  'Desain / UI UX': 'UI/UX Design',
+  'Desain Grafis': 'Desain Grafis',
+};
 
-export async function GET() {
-    try {
-        const quests = await prisma.quest.findMany({
-            include: {
-                creator: {
-                    select: {
-                        id: true,
-                        username: true,
-                        avatarUrl: true,
-                    }
-                },
-                category: true,
-            }
-        });
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const status = searchParams.get('status')?.toUpperCase();
+  const search = searchParams.get('search')?.trim();
+  const category = searchParams.get('category')?.trim();
+  const limitParam = Number(searchParams.get('limit'));
+  const take = Number.isInteger(limitParam) && limitParam > 0 && limitParam <= 100 ? limitParam : 50;
 
-        return NextResponse.json({ success: true, data: quests });
-    } catch(error) {
-        console.error(error);
-        return NextResponse.json({ success: false, message: "server lu meledak bro"})
+  try {
+    const where: Record<string, unknown> = {};
+    if (status && ['OPEN', 'IN_PROGRESS', 'COMPLETED', 'CLOSED'].includes(status)) {
+      where.status = status;
     }
-   
+    if (category && category !== 'All' && category !== 'Semua') {
+      where.category = { name: { contains: category } };
+    }
+    if (search) {
+      where.OR = [
+        { title: { contains: search } },
+        { description: { contains: search } },
+        { creator: { username: { contains: search } } },
+      ];
+    }
+
+    const quests = await prisma.quest.findMany({
+      where,
+      take,
+      orderBy: { id: 'desc' },
+      include: {
+        creator: {
+          select: { id: true, username: true, avatarUrl: true, lokasi: true, kategoriBisnis: true },
+        },
+        category: true,
+        submissions: {
+          select: {
+            id: true,
+            status: true,
+            studentId: true,
+            student: { select: { id: true, username: true, avatarUrl: true } },
+          },
+        },
+      },
+    });
+
+    return apiOk(quests, 'Daftar misi dimuat.');
+  } catch (error) {
+    if (isDbUnreachable(error)) {
+      let items = getDemoStore().quests.map(demoHydrateQuest);
+      if (status) items = items.filter((q) => q.status === status);
+      if (category && category !== 'All' && category !== 'Semua') {
+        const cLow = category.toLowerCase();
+        items = items.filter((q) => (q.category?.name || '').toLowerCase().includes(cLow));
+      }
+      if (search) {
+        const sLow = search.toLowerCase();
+        items = items.filter(
+          (q) =>
+            q.title.toLowerCase().includes(sLow) ||
+            q.description.toLowerCase().includes(sLow) ||
+            (q.creator?.username || '').toLowerCase().includes(sLow)
+        );
+      }
+      return apiOk(items.sort((a, b) => b.id - a.id).slice(0, take), 'Daftar misi dimuat.');
+    }
+    console.error('Error fetching quests:', error);
+    return apiError('Gagal memuat daftar misi.', 500, 'QUESTS_FETCH_ERROR');
+  }
 }
 
 export async function POST(req: Request) {
-    try {
-        const body = await req.json();
+  const { session, error } = await requireAuth(req, ['UMKM', 'ADMIN']);
+  if (error) return error;
 
-        // 1. BONGKAR BRANKAS JWT BUAT DAPET ID UMKM YANG LAGI LOGIN
-        const cookieStore = await cookies();
-        const token = cookieStore.get('fictpact_token')?.value;
+  const body = await req.json().catch(() => null);
+  if (!body) {
+    return apiError('Format permintaan tidak valid.', 400, 'INVALID_JSON');
+  }
 
-        if (!token) {
-            return NextResponse.json({ success: false, message: "Login dulu bos UMKM!" }, { status: 401 });
-        }
+  const title = typeof body.title === 'string' ? body.title.trim() : '';
+  const description = typeof body.description === 'string' ? body.description.trim() : '';
+  const rawXp = Number(body.rewardXp ?? body.xp ?? 500);
+  const rewardXp = Number.isFinite(rawXp) ? Math.min(5000, Math.max(100, Math.round(rawXp))) : 500;
+  const categoryName = CATEGORY_MAP[String(body.kategori || '').trim()] || 'Desain Grafis';
 
-        const decoded = jwt.verify(token, process.env.JWT_SECRET as string) as any;
-        const currentUserId = decoded.id;
+  if (title.length < 4) {
+    return apiError('Judul misi minimal 4 karakter.', 422, 'INVALID_TITLE');
+  }
+  if (description.length < 10) {
+    return apiError('Deskripsi misi minimal 10 karakter agar jelas bagi siswa.', 422, 'INVALID_DESCRIPTION');
+  }
 
-        // 2. JALAN NINJA CATEGORY ID (Ngarubah Teks UI jadi Angka DB)
-        // Karena di UI lu ngirim string ("Desain / UI UX"), tapi DB butuh angka (categoryId)
-        // Asumsi ID kategori di database lu: 1=Desain, 2=Video, 3=WebDev
-        let mappedCategoryId = 1; 
-        if (body.kategori === 'Video Editing') mappedCategoryId = 3;
-        if (body.kategori === 'Web Dev') mappedCategoryId = 2;
-
-        // 3. TANCAPIN KE DATABASE SESUAI SCHEMA LU!
-        const newQuest = await prisma.quest.create({
-            data: {
-                title: body.title,
-                description: body.description,
-                rewardXp: parseInt(body.xp), // Sesuai schema: rewardXp
-                status: 'OPEN',              // Misi baru statusnya OPEN
-                creatorId: currentUserId,    // Diambil dari JWT
-                categoryId: mappedCategoryId // Hasil konversi dari teks ke angka
-                
-                // Rank & Deadline kita skip masukin DB karena kolomnya belum lu bikin wkwk
-            }
-        });
-
-        return NextResponse.json({ success: true, data: newQuest });
-    } catch(error) {
-        console.error("Error pas create Quest:", error);
-        return NextResponse.json({ success: false, message: "server lu meledak bro pas naruh bounty" }, { status: 500 });
+  try {
+    let skill = await prisma.skill.findFirst({
+      where: { name: { contains: categoryName.split(' ')[0] } },
+    });
+    if (!skill) {
+      skill = await prisma.skill.create({
+        data: { name: categoryName, iconUrl: '/desain.png' },
+      });
     }
+
+    const newQuest = await prisma.quest.create({
+      data: {
+        title,
+        description,
+        rewardXp,
+        status: 'OPEN',
+        creatorId: Number(session.id),
+        categoryId: skill.id,
+      },
+      include: {
+        category: true,
+        creator: { select: { id: true, username: true, avatarUrl: true } },
+      },
+    });
+
+    return apiOk(newQuest, 'Misi berhasil dipublikasikan.', 201);
+  } catch (err) {
+    if (isDbUnreachable(err)) {
+      const store = getDemoStore();
+      const skill =
+        store.skills.find((s) =>
+          s.name.toLowerCase().includes(categoryName.split(' ')[0].toLowerCase())
+        ) || store.skills[0];
+      const created = {
+        id: store.nextQuestId++,
+        title,
+        description,
+        rewardXp,
+        status: 'OPEN',
+        creatorId: Number(session.id),
+        categoryId: skill.id,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+      store.quests.push(created);
+      return apiOk(demoHydrateQuest(created), 'Misi berhasil dipublikasikan.', 201);
+    }
+    console.error('Error creating quest:', err);
+    return apiError('Gagal mempublikasikan misi.', 500, 'QUEST_CREATE_ERROR');
+  }
 }

@@ -1,33 +1,42 @@
 "use client";
 
 import { useTheme } from "next-themes";
-import { useEffect, useState } from "react";
-// Import Sun doang karena Moon-nya mau pake gambar lu sendiri
-import { Sun } from "lucide-react"; 
+import { useSyncExternalStore } from "react";
+import { Sun } from "lucide-react";
+
+const emptySubscribe = () => () => {};
 
 export default function ThemeToggle() {
   const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
 
-  // Mencegah error hydration di Next.js
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  if (!mounted) {
+    return (
+      <div className="w-10 h-10 p-2 rounded-full opacity-0 pointer-events-none" aria-hidden="true" />
+    );
+  }
 
-  if (!mounted) return null;
+  const isDark = theme === "dark";
 
   return (
     <button
-      onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-      className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-800 transition-colors"
+      onClick={() => setTheme(isDark ? "light" : "dark")}
+      className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-800 transition-colors flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-[#FFB800]"
       aria-label="Toggle Dark Mode"
+      type="button"
     >
-      {/* Kalo mode dark, munculin matahari Lucide. Kalo light, munculin gambar bulan lu! */}
-      {theme === "dark" ? (
-        <Sun size={24} className="text-yellow-400" />
+      {isDark ? (
+        <Sun size={24} className="text-yellow-400 animate-in spin-in-180 duration-300" />
       ) : (
-        // 🔥 INI DIA GAMBAR BULAN LU KAPTEN! 🔥
-        <img src="/moon.png" alt="Bulan" className="w-7 h-7 object-contain brightness-0" />
+        <img
+          src="/moon.png"
+          alt="Bulan"
+          className="w-7 h-7 object-contain brightness-0 dark:brightness-100"
+        />
       )}
     </button>
   );

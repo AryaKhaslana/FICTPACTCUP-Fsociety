@@ -1,70 +1,54 @@
 export const dynamic = 'force-dynamic';
 
 import React from 'react';
-import { cookies } from 'next/headers';
-import { jwtVerify } from 'jose'; 
-import { redirect } from 'next/navigation';
-import prisma from '../../lib/prisma'; 
-import AuthNav from '../components/Navbar/AuthNav'; 
-import QuestListClient from './QuestListClient'; 
+import { getSessionUser } from '@/lib/auth';
+import { getUserSafe, getOpenQuestsSafe } from '@/lib/dataService';
+import Navbar from '../components/Navbar';
+import QuestListClient from './QuestListClient';
 
-export default async function QuestBoardPage() {
-  
-  const cookieStore = await cookies();
-  const token = cookieStore.get('fictpact_token')?.value; 
+export const metadata = {
+  title: 'Papan Misi | XPACT',
+};
 
-  if (!token) {
-    redirect('/login');
-  }
+export default async function QuestBoardPage({ searchParams }) {
+  const resolvedSearchParams = await searchParams;
+  const initialSearch = resolvedSearchParams?.search || '';
+  const session = await getSessionUser();
 
-  let currentUserId = null;
-
-  try {
-    const secret = new TextEncoder().encode(process.env.JWT_SECRET);
-    const { payload } = await jwtVerify(token, secret);
-    currentUserId = Number(payload.id);
-  } catch (error) {
-    console.log("Token error nih kapten:", error.message);
-    redirect('/login');
-  }
-
-  const [userData, allQuests] = await Promise.all([
-    
-    prisma.user.findUnique({
-      where: { id: currentUserId }, 
-    }),
-
-    // 🔥 INI DIA MAGIC-NYA BIAR MISI NGILANG! 🔥
-   // Tarik data misi yang STATUSNYA MASIH OPEN
-    prisma.quest.findMany({
-      where: {
-        status: 'OPEN', // <-- INI YANG BENER SESUAI SCHEMA LU!
-      },
-      orderBy: { id: 'desc' } 
-    })
+  const [userData, rawQuests] = await Promise.all([
+    session?.id ? getUserSafe(session.id) : Promise.resolve(null),
+    getOpenQuestsSafe(40),
   ]);
 
-  const namaSiswa = userData?.username || "Pahlawan Tanpa Nama";
-  const avatarSiswa = userData?.avatarUrl || null; 
+  const quests = rawQuests.map((q) => ({
+    id: q.id,
+    title: q.title,
+    description: q.description,
+    company: q.creator?.username || 'Mitra UMKM',
+    lokasi: q.creator?.lokasi || 'Indonesia',
+    category: q.category?.name || 'Desain Grafis',
+    rewardXp: q.rewardXp || 500,
+    status: q.status,
+    createdAt: q.createdAt ? new Date(q.createdAt).toISOString() : null,
+  }));
 
   return (
-    <div className="min-h-screen bg-[#000010] text-white font-poppins pb-24">
-      
-      <AuthNav userName={namaSiswa} userAvatar={avatarSiswa} />
+    <div className="min-h-screen bg-[#0E0D0C] text-[#F2F2F0] pb-24">
+      <Navbar user={userData} />
 
-      <main className="max-w-6xl mx-auto px-4 md:px-6 pt-8 md:pt-16">
-        
-        <div className="text-center mb-12 px-2">
-          <h1 className="text-3xl md:text-5xl font-pixel text-white mb-4 md:mb-6 tracking-widest drop-shadow-md uppercase">
-            Papan misi
-          </h1>
-          <p className="text-gray-300 text-sm md:text-base font-medium max-w-lg mx-auto">
-            Pilih misimu, bantu mereka, dan kumpulkan XP!
-          </p>
+      <main className="mx-auto max-w-[1200px] px-4 sm:px-6 pt-8">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+          <div>
+            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#F2F2F0]">
+              Papan Misi
+            </h1>
+            <p className="mt-1 text-sm text-[#A6A096]">
+              {quests.length} misi UMKM lokal terbuka dan siap dikerjakan siswa SMK.
+            </p>
+          </div>
         </div>
 
-        <QuestListClient initialQuests={allQuests} />
-        
+        <QuestListClient initialQuests={quests} initialSearch={initialSearch} />
       </main>
     </div>
   );

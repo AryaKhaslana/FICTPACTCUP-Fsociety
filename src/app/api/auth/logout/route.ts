@@ -1,23 +1,12 @@
-import { NextResponse } from 'next/server';
+import { clearSessionCookie } from '@/lib/auth';
+import { apiOk, apiError } from '@/lib/api';
 
 export async function POST() {
   try {
-    // Bikin surat balasan
-    const response = NextResponse.json({ 
-      success: true, 
-      message: "Berhasil log out, sampai jumpa lagi pahlawan!" 
-    });
-
-    // Bakar KTP-nya (Set cookie jadi kosong dan langsung expired)
-    response.cookies.set({
-      name: 'fictpact_token',
-      value: '',
-      expires: new Date(0), // Set waktu ke masa lalu biar otomatis kehapus
-      path: '/',
-    });
-
-    return response;
+    const response = apiOk(null, 'Berhasil keluar dari sesi.');
+    return clearSessionCookie(response);
   } catch (error) {
-    return NextResponse.json({ success: false, message: "Gagal logout!" }, { status: 500 });
+    console.error('Logout error:', error);
+    return apiError('Gagal mengakhiri sesi.', 500, 'LOGOUT_FAILED');
   }
 }

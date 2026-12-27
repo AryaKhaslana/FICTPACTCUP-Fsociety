@@ -64,15 +64,12 @@ export default function UmkmMenu() {
     e.preventDefault();
     setIsLoading(true);
     try {
-      const token = localStorage.getItem('fictpact_token');
-      // XP di-parse jadi angka biar database gak ngambek
       const dataToSubmit = { ...formData, xp: parseInt(formData.xp) };
       
       const res = await fetch('/api/quests', { 
         method: 'POST', 
         headers: { 
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}` 
+          'Content-Type': 'application/json'
         }, 
         body: JSON.stringify(dataToSubmit) 
       });

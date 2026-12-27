@@ -43,3 +43,7 @@ yarn-error.log*
 next-env.d.ts
 
 /src/generated/prisma
+
+# local caches and visual audit artifacts
+.npm-cache/
+.taste-skill/

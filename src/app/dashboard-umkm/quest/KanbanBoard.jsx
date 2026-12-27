@@ -1,305 +1,405 @@
-"use client";
-import React, { useState, useEffect } from 'react';
+'use client';
+
+import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
+import { Plus, Search, X, ExternalLink } from 'lucide-react';
+import { formatXp } from '@/lib/questMedia';
+
+const SYSTEM_RATES = {
+  'Desain Grafis': { rank: 'C', xp: 750, label: 'Cepat' },
+  'UI/UX Design': { rank: 'B', xp: 900, label: 'Menengah' },
+  'Video Editing': { rank: 'A', xp: 850, label: 'Produksi' },
+  'Web Development': { rank: 'S', xp: 1200, label: 'Lengkap' },
+};
 
 export default function KanbanBoard({ quests = [] }) {
   const router = useRouter();
-  
-  // ================= STATE MODAL TERBITKAN =================
+
+  const [query, setQuery] = useState('');
+  const [banner, setBanner] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  
-  // 🔥 THE ULTIMATE ANTI-KIKIR SYSTEM: Tarif Mutlak XPACT! 🔥
-  // UMKM cuma milih nama kategori, sistem yang nentuin Rank & XP!
-  const SYSTEM_RATES = {
-    'Copywriting': { rank: 'C', xp: 200, label: 'Mudah', color: 'text-[#3BD47F]', bg: 'bg-[#1A2F25]' },
-    'Desain / UI UX': { rank: 'B', xp: 500, label: 'Menengah', color: 'text-[#3B82F6]', bg: 'bg-[#1D2A43]' },
-    'Video Editing': { rank: 'A', xp: 1000, label: 'Sulit', color: 'text-[#D946EF]', bg: 'bg-[#301636]' },
-    'Web Dev': { rank: 'S', xp: 2000, label: 'Epic', color: 'text-[#F59E0B]', bg: 'bg-[#332414]' },
+  const [formData, setFormData] = useState({
+    title: '',
+    description: '',
+    kategori: 'UI/UX Design',
+    xp: 900,
+  });
+
+  const [selectedSubmission, setSelectedSubmission] = useState(null);
+  const [reviewMode, setReviewMode] = useState('review'); // 'review' | 'approve'
+  const [rejectMessage, setRejectMessage] = useState('');
+  const [feedbackText, setFeedbackText] = useState('');
+  const [rating, setRating] = useState(5);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [modalError, setModalError] = useState('');
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setIsModalOpen(false);
+        setSelectedSubmission(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const filteredQuests = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return quests;
+    return quests.filter(
+      (item) =>
+        (item.title || '').toLowerCase().includes(q) ||
+        (item.description || '').toLowerCase().includes(q) ||
+        (item.category?.name || '').toLowerCase().includes(q)
+    );
+  }, [quests, query]);
+
+  const columns = useMemo(() => {
+    const open = [];
+    const progress = [];
+    const review = [];
+    const done = [];
+
+    filteredQuests.forEach((quest) => {
+      const sub = quest.submissions && quest.submissions.length > 0 ? quest.submissions[0] : null;
+      if (!sub && quest.status === 'OPEN') {
+        open.push(quest);
+      } else if (sub?.status === 'APPROVED' || quest.status === 'COMPLETED') {
+        done.push(quest);
+      } else if (sub?.status === 'PENDING' && sub.fileUrl) {
+        review.push(quest);
+      } else {
+        progress.push(quest);
+      }
+    });
+
+    return [
+      { id: 'open', title: 'Terbuka', items: open },
+      { id: 'progress', title: 'Dikerjakan', items: progress },
+      { id: 'review', title: 'Menunggu ACC', items: review },
+      { id: 'done', title: 'Selesai', items: done },
+    ];
+  }, [filteredQuests]);
+
+  const selectCategory = (kategori) => {
+    const rate = SYSTEM_RATES[kategori] || SYSTEM_RATES['UI/UX Design'];
+    setFormData((prev) => ({ ...prev, kategori, xp: rate.xp }));
   };
 
-  const [formData, setFormData] = useState({
-    title: '', 
-    description: '', 
-    kategori: 'Desain / UI UX', 
-    rank: 'B',                  
-    xp: '500',                  
-    deadline: ''
-  });
-
-  // 🔥 SISTEM OTOMATIS: Kunci Rank & XP sesuai Kategori 🔥
-  useEffect(() => {
-    const rate = SYSTEM_RATES[formData.kategori] || SYSTEM_RATES['Desain / UI UX'];
-    setFormData(prev => ({ 
-      ...prev, 
-      xp: rate.xp.toString(), 
-      rank: rate.rank 
-    }));
-  }, [formData.kategori]);
-
-  // 🔥 ================= STATE MODAL REVIEW & RATING ================= 🔥
-  const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
-  const [isRatingModalOpen, setIsRatingModalOpen] = useState(false); 
-  
-  const [selectedSubmission, setSelectedSubmission] = useState(null); 
-  const [rejectMessage, setRejectMessage] = useState(''); 
-  const [feedbackText, setFeedbackText] = useState(''); 
-  const [rating, setRating] = useState(5); 
-  const [isSubmitting, setIsSubmitting] = useState(false); 
-
-  // 🔥 LOGIKA KANBAN BOARD (Aman gak diubah) 🔥
-  const papanTerbuka = [];
-  const medanPerang = [];
-  const butuhAcc = [];
-  const arsipKemenangan = [];
-
-  quests.forEach((quest) => {
-    const sub = quest.submissions && quest.submissions.length > 0 ? quest.submissions[0] : null;
-
-    if (!sub) {
-      papanTerbuka.push(quest);
-    } else {
-      if (sub.status === 'PENDING' && (!sub.fileUrl || sub.fileUrl === '')) {
-        medanPerang.push(quest);
-      } else if (sub.status === 'PENDING' && sub.fileUrl && sub.fileUrl !== '') {
-        butuhAcc.push(quest);
-      } else if (sub.status === 'REJECTED') {
-        medanPerang.push(quest);
-      } else if (sub.status === 'APPROVED' || sub.status === 'COMPLETED') {
-        arsipKemenangan.push(quest);
-      } else {
-        papanTerbuka.push(quest); 
-      }
-    }
-  });
-
-  // ================= FUNGSI AKSI & SUBMIT =================
-  const handleSubmit = async (e) => {
+  const handleCreateQuest = async (e) => {
     e.preventDefault();
     setIsLoading(true);
+    setModalError('');
     try {
-      const token = localStorage.getItem('fictpact_token');
-      const dataToSubmit = { ...formData, xp: parseInt(formData.xp) };
-      
-      const res = await fetch('/api/quests', { 
-        method: 'POST', 
-        headers: { 
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}` 
-        }, 
-        body: JSON.stringify(dataToSubmit) 
+      const res = await fetch('/api/quests', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: formData.title,
+          description: formData.description,
+          kategori: formData.kategori,
+          xp: Number(formData.xp),
+        }),
       });
-      const dataDariServer = await res.json(); 
-      if (res.ok) {
-        setIsModalOpen(false); 
-        setFormData({ title: '', description: '', kategori: 'Desain / UI UX', rank: 'B', xp: '500', deadline: '' }); 
-        router.refresh(); 
-      } else { 
-        alert("GAGAL BROSKIE: " + dataDariServer.message); 
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setIsModalOpen(false);
+        setFormData({ title: '', description: '', kategori: 'UI/UX Design', xp: 900 });
+        setBanner({ type: 'success', text: 'Misi baru berhasil diterbitkan ke papan terbuka.' });
+        router.refresh();
+      } else {
+        setModalError(data.message || 'Gagal menerbitkan misi baru.');
       }
-    } catch (error) { 
-      alert("Koneksi putus broskie! Cek terminal."); 
-      console.error(error); 
-    } finally { 
-      setIsLoading(false); 
+    } catch {
+      setModalError('Koneksi ke server terputus. Coba lagi.');
+    } finally {
+      setIsLoading(false);
     }
   };
 
-  const openReviewModal = (submission) => {
-    setSelectedSubmission(submission);
-    setIsReviewModalOpen(true);
-  };
+  const handleReviewAction = async (action) => {
+    if (!selectedSubmission) return;
+    if (action === 'reject' && !rejectMessage.trim()) {
+      setModalError('Tuliskan catatan revisi agar siswa tahu bagian yang perlu diperbaiki.');
+      return;
+    }
 
-  const goToRatingModal = () => {
-    setIsReviewModalOpen(false); 
-    setIsRatingModalOpen(true);  
-  };
-
-  const handleReviewAction = async (submissionId, action, messageParam, ratingValue = null) => {
     setIsSubmitting(true);
+    setModalError('');
     try {
-      const payload = {
-        submissionId,
-        rejectMessage: action === 'reject' ? messageParam : '',
-        feedback: action === 'approve' ? messageParam : '', 
-        rating: ratingValue
-      };
+      const payload =
+        action === 'reject'
+          ? { submissionId: selectedSubmission.id, rejectMessage: rejectMessage.trim() }
+          : {
+              submissionId: selectedSubmission.id,
+              feedback: feedbackText.trim() || 'Karya disetujui.',
+              rating,
+            };
 
-      const res = await fetch(`/api/submissions/${action}`, { 
+      const res = await fetch(`/api/submissions/${action}`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' }, 
-        body: JSON.stringify(payload) 
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
       });
-
-      const responseData = await res.json();
-
-      if (res.ok) {
-        setIsReviewModalOpen(false); 
-        setIsRatingModalOpen(false); 
-        setSelectedSubmission(null); 
-        setRejectMessage(''); 
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setSelectedSubmission(null);
+        setRejectMessage('');
         setFeedbackText('');
         setRating(5);
+        setBanner({
+          type: 'success',
+          text:
+            action === 'approve'
+              ? 'Karya disetujui dan XP siswa sudah ditambahkan.'
+              : 'Permintaan revisi sudah dikirim ke siswa.',
+        });
         router.refresh();
-        alert(responseData.message || "Berhasil!"); 
-      } else { 
-        alert(`Gagal nge-review bos! Pesan: ${responseData.message}`); 
+      } else {
+        setModalError(data.message || 'Gagal memproses peninjauan.');
       }
-    } catch (error) { 
-      alert("Koneksi meledak broskie!"); 
-      console.error(error);
-    } finally { 
-      setIsSubmitting(false); 
+    } catch {
+      setModalError('Koneksi bermasalah saat memproses peninjauan.');
+    } finally {
+      setIsSubmitting(false);
     }
-  };
-
-  // 🔥 ================= KOMPONEN KARTU KANBAN ================= 🔥
-  const QuestCard = ({ quest }) => {
-    const sub = quest.submissions && quest.submissions.length > 0 ? quest.submissions[0] : null;
-    const workerName = sub?.student?.username || null;
-    const showReviewButton = sub?.status === 'PENDING' && sub.fileUrl && sub.fileUrl !== '';
-    
-    return (
-      <div className="bg-[#11131A] border border-gray-700 rounded-xl p-4 mb-3 shadow-lg flex flex-col relative">
-        <div>
-          <div className="flex justify-between items-start mb-2">
-            <span className="text-[10px] font-bold px-2 py-1 rounded bg-[#3A1117] text-[#FF4D5A] border border-[#FF4D5A]/30">Rank - {quest.rank || 'C'}</span>
-            <span className="text-[#F59E0B] text-xs font-bold">+{quest.rewardXp || quest.xpReward || 0} XP</span>
-          </div>
-          <h4 className="text-white font-bold text-sm mb-1">{quest.title}</h4>
-          <p className="text-gray-400 text-[10px] line-clamp-2 mb-2">{quest.description}</p>
-          {workerName && (
-            <div className="mt-3 pt-2 border-t border-gray-800 text-[10px] text-gray-400 flex items-center gap-1">
-              <span>👤</span> Dikerjakan oleh: <span className="font-bold text-[#F59E0B]">{workerName}</span>
-            </div>
-          )}
-        </div>
-        
-        {/* Tombol Pantau Misi */}
-        {showReviewButton && (
-          <div className="mt-4 flex justify-end">
-            <button onClick={() => openReviewModal(sub)} className="px-4 py-2 border-2 border-[#F59E0B]/30 text-[#F59E0B] rounded-lg text-xs font-bold hover:border-[#F59E0B] hover:bg-[#F59E0B] hover:text-black transition-all transform active:scale-95 shadow-[0_0_10px_rgba(245,158,11,0.2)]">
-              Pantau
-            </button>
-          </div>
-        )}
-      </div>
-    );
   };
 
   return (
-    <section className="w-full relative">
-      
-      {/* Header & Tombol Tambah */}
-      <div className="flex justify-between items-center mb-8">
-        <div className="relative w-64">
-          <input type="text" placeholder="Cari misi..." className="w-full bg-[#11131A] border border-gray-700 rounded-full py-2 px-4 pl-10 text-sm text-white focus:outline-none focus:border-[#F59E0B]" />
-          <span className="absolute left-4 top-2.5 text-gray-400">🔍</span>
+    <section className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#F2F2F0]">
+            Kelola Misi UMKM
+          </h1>
+          <p className="mt-1 text-sm text-[#A6A096]">
+            Pantau alur misi dari publikasi sampai karya siswa selesai disetujui.
+          </p>
         </div>
-        <button onClick={() => setIsModalOpen(true)} className="text-[#F59E0B] font-bold flex items-center gap-2 hover:text-white transition-colors">
-          <span className="text-xl">+</span> Terbitkan Misi Baru
+
+        <button
+          type="button"
+          onClick={() => {
+            setModalError('');
+            setIsModalOpen(true);
+          }}
+          className="xp-chamfer bg-[#F2F2F0] text-[#0E0D0C] hover:bg-[#E8A317] px-5 py-2.5 text-sm font-bold inline-flex items-center gap-2 transition-colors cursor-pointer self-start"
+        >
+          <Plus size={16} />
+          <span>Terbitkan Misi Baru</span>
         </button>
       </div>
 
-      {/* Grid 4 Kolom Kanban */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        {/* Kolom Papan Terbuka */}
-        <div className="bg-[#0F1423] rounded-2xl p-4 border border-gray-800 min-h-[500px] flex flex-col">
-          <h3 className="text-white font-bold text-center mb-4 text-lg">Papan <br/>terbuka</h3>
-          <div className="flex-1 overflow-y-auto pr-1"> {papanTerbuka.length === 0 ? <div className="text-center text-gray-600 text-xs mt-10">Belum ada misi</div> : papanTerbuka.map(q => <QuestCard key={q.id} quest={q} />)} </div>
+      {banner && (
+        <div
+          role="status"
+          className={`px-4 py-3 text-sm flex items-center justify-between gap-4 ${
+            banner.type === 'success'
+              ? 'bg-[#14261C] text-[#A7F3D0]'
+              : 'bg-[#2B1717] text-[#FCA5A5]'
+          }`}
+        >
+          <span>{banner.text}</span>
+          <button
+            type="button"
+            onClick={() => setBanner(null)}
+            aria-label="Tutup pemberitahuan"
+            className="text-xs underline cursor-pointer"
+          >
+            Tutup
+          </button>
         </div>
-        {/* Kolom Medan Perang */}
-        <div className="bg-[#0F1423] rounded-2xl p-4 border border-gray-800 min-h-[500px] flex flex-col">
-          <h3 className="text-white font-bold text-center mb-4 text-lg">Medan <br/>Perang</h3>
-          <div className="flex-1 overflow-y-auto pr-1"> {medanPerang.length === 0 ? <div className="text-center text-gray-600 text-xs mt-10">Belum ada misi</div> : medanPerang.map(q => <QuestCard key={q.id} quest={q} />)} </div>
-        </div>
-        {/* Kolom Butuh Acc */}
-        <div className="bg-[#0F1423] rounded-2xl p-4 border border-gray-800 min-h-[500px] flex flex-col">
-          <h3 className="text-white font-bold text-center mb-4 text-lg">Butuh <br/>Acc</h3>
-          <div className="flex-1 overflow-y-auto pr-1"> {butuhAcc.length === 0 ? <div className="text-center text-gray-600 text-xs mt-10">Belum ada misi</div> : butuhAcc.map(q => <QuestCard key={q.id} quest={q} />)} </div>
-        </div>
-        {/* Kolom Arsip Kemenangan */}
-        <div className="bg-[#0F1423] rounded-2xl p-4 border border-gray-800 min-h-[500px] flex flex-col">
-          <h3 className="text-white font-bold text-center mb-4 text-lg">Arsip <br/>Kemenangan</h3>
-          <div className="flex-1 overflow-y-auto pr-1"> {arsipKemenangan.length === 0 ? <div className="text-center text-gray-600 text-xs mt-10">Belum ada misi</div> : arsipKemenangan.map(q => <QuestCard key={q.id} quest={q} />)} </div>
-        </div>
+      )}
+
+      <div className="relative max-w-sm">
+        <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#A6A096]" />
+        <label htmlFor="kanban-search" className="sr-only">
+          Cari misi UMKM
+        </label>
+        <input
+          id="kanban-search"
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Cari judul atau kategori misi..."
+          className="w-full bg-[#171614] border border-[#2A2723] pl-10 pr-4 py-2.5 text-sm text-[#F2F2F0] placeholder-[#736E66] focus:border-[#E8A317]"
+        />
       </div>
 
-      {/* ================= MODAL BOUNTY BARU (DIREVISI) ================= */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
+        {columns.map((col) => (
+          <div key={col.id} className="bg-[#171614] border border-[#2A2723] p-4 min-h-[360px]">
+            <div className="flex items-center justify-between pb-3 mb-3 border-b border-[#2A2723]">
+              <h2 className="text-sm font-bold text-[#F2F2F0]">{col.title}</h2>
+              <span className="text-xs text-[#A6A096] tabular-nums">{col.items.length}</span>
+            </div>
+
+            {col.items.length === 0 ? (
+              <p className="py-10 text-center text-xs text-[#A6A096]">Belum ada misi</p>
+            ) : (
+              <div className="space-y-3">
+                {col.items.map((quest) => {
+                  const sub = quest.submissions?.[0] || null;
+                  const workerName = sub?.student?.username || null;
+                  const canReview = sub?.status === 'PENDING' && Boolean(sub.fileUrl);
+
+                  return (
+                    <article
+                      key={quest.id}
+                      className="bg-[#0E0D0C] border border-[#2A2723] p-4 space-y-2.5"
+                    >
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="text-[#A6A096] truncate">
+                          {quest.category?.name || 'Umum'}
+                        </span>
+                        <span className="font-bold text-[#E8A317] tabular-nums shrink-0">
+                          +{formatXp(quest.rewardXp || 0)}
+                        </span>
+                      </div>
+
+                      <h3 className="text-sm font-bold text-[#F2F2F0] leading-snug">
+                        {quest.title}
+                      </h3>
+                      <p className="text-xs text-[#A6A096] line-clamp-2 leading-relaxed">
+                        {quest.description}
+                      </p>
+
+                      {workerName && (
+                        <p className="text-xs text-[#D6CFC2] pt-2 border-t border-[#2A2723]">
+                          Siswa: <span className="font-semibold text-[#F2F2F0]">{workerName}</span>
+                        </p>
+                      )}
+
+                      {canReview && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedSubmission({ ...sub, questTitle: quest.title });
+                            setReviewMode('review');
+                            setModalError('');
+                          }}
+                          className="w-full mt-2 xp-chamfer bg-[#E8A317] text-[#0E0D0C] hover:bg-[#F2F2F0] py-2 text-xs font-bold transition-colors cursor-pointer"
+                        >
+                          Tinjau Karya
+                        </button>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+
+      {/* Modal Terbitkan Misi Baru */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm px-4">
-          <div className="bg-[#0F1423] border border-gray-700 rounded-3xl w-full max-w-3xl p-8 relative shadow-[0_0_50px_rgba(0,0,0,0.8)]">
-            <button onClick={() => setIsModalOpen(false)} className="absolute top-6 right-6 text-red-500 hover:text-red-400 font-bold text-2xl">X</button>
-            <h2 className="text-center text-white font-bold text-2xl mb-8 tracking-widest font-pixel">Bounty baru</h2>
-            <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-8">
-              
-              {/* KIRI: Judul, Deskripsi, Kategori */}
-              <div className="flex flex-col gap-5">
-                <div>
-                  <label className="text-white text-sm font-bold flex items-center gap-2 mb-2"><span className="text-red-500">📌</span> Judul quest</label>
-                  <input type="text" required value={formData.title} onChange={e => setFormData({...formData, title: e.target.value})} className="w-full bg-[#11131A] border border-gray-700 rounded-lg p-3 text-white text-sm focus:border-[#F59E0B] outline-none" placeholder="Masukkan judul..." />
-                </div>
-                <div>
-                  <label className="text-white text-sm font-bold flex items-center gap-2 mb-2"><span className="text-gray-400">📄</span> Deskripsi detail</label>
-                  <textarea required value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} className="w-full bg-[#11131A] border border-gray-700 rounded-lg p-3 text-white text-sm h-32 focus:border-[#F59E0B] outline-none" placeholder="Jelaskan detail misinya..."></textarea>
-                </div>
-                <div>
-                  <label className="text-white text-sm font-bold mb-2 block">Pilih Kategori Pekerjaan</label>
-                  <div className="flex flex-wrap gap-2">
-                    {Object.keys(SYSTEM_RATES).map(kat => (
-                      <button 
-                        type="button" 
-                        key={kat} 
-                        onClick={() => setFormData({...formData, kategori: kat})} 
-                        className={`px-4 py-2 rounded-full text-xs font-bold transition-all ${formData.kategori === kat ? 'bg-[#F59E0B] text-black shadow-[0_0_10px_rgba(245,158,11,0.5)]' : 'border border-gray-600 text-gray-400 hover:border-[#F59E0B]'}`}
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="create-quest-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0E0D0C]/85 px-4"
+          onClick={() => setIsModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-2xl bg-[#171614] border border-[#2A2723] p-6 sm:p-8 max-h-[90dvh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-4 pb-4 border-b border-[#2A2723]">
+              <h2 id="create-quest-title" className="font-display text-xl font-bold text-[#F2F2F0]">
+                Terbitkan Misi Baru
+              </h2>
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(false)}
+                aria-label="Tutup modal misi"
+                className="p-1 text-[#A6A096] hover:text-[#F2F2F0] cursor-pointer"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {modalError && (
+              <div role="alert" className="mt-4 p-3 bg-[#2B1717] text-[#FCA5A5] text-sm">
+                {modalError}
+              </div>
+            )}
+
+            <form onSubmit={handleCreateQuest} className="mt-5 space-y-5">
+              <div>
+                <label htmlFor="quest-title" className="block text-sm font-semibold text-[#F2F2F0] mb-1.5">
+                  Judul misi
+                </label>
+                <input
+                  id="quest-title"
+                  type="text"
+                  required
+                  value={formData.title}
+                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                  placeholder="Contoh: Desain Menu QR untuk Kedai Kopi"
+                  className="w-full bg-[#0E0D0C] border border-[#2A2723] px-4 py-2.5 text-sm text-[#F2F2F0] focus:border-[#E8A317]"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="quest-desc" className="block text-sm font-semibold text-[#F2F2F0] mb-1.5">
+                  Deskripsi dan hasil yang diharapkan
+                </label>
+                <textarea
+                  id="quest-desc"
+                  rows={4}
+                  required
+                  value={formData.description}
+                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  placeholder="Jelaskan ukuran, format file, dan kebutuhan usaha Anda."
+                  className="w-full bg-[#0E0D0C] border border-[#2A2723] px-4 py-2.5 text-sm text-[#F2F2F0] focus:border-[#E8A317]"
+                />
+              </div>
+
+              <div>
+                <p className="text-sm font-semibold text-[#F2F2F0] mb-2">
+                  Kategori dan standar XP
+                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {Object.entries(SYSTEM_RATES).map(([kat, info]) => {
+                    const active = formData.kategori === kat;
+                    return (
+                      <button
+                        type="button"
+                        key={kat}
+                        onClick={() => selectCategory(kat)}
+                        className={`p-3 text-left border transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#E8A317] text-[#0E0D0C] border-[#E8A317]'
+                            : 'bg-[#0E0D0C] text-[#D6CFC2] border-[#2A2723] hover:border-[#A6A096]'
+                        }`}
                       >
-                        {kat}
+                        <span className="block text-xs font-bold">{kat}</span>
+                        <span className="block text-xs mt-1 tabular-nums opacity-85">
+                          +{info.xp} XP
+                        </span>
                       </button>
-                    ))}
-                  </div>
+                    );
+                  })}
                 </div>
               </div>
-              
-              {/* KANAN: TAMPILAN LOCK SISTEM (UMKM GAK BISA EDIT INI) */}
-              <div className="flex flex-col gap-5">
-                <div>
-                  <label className="text-white text-sm font-bold flex items-center gap-2 mb-2"><span className="text-yellow-500">⚖️</span> Tarif & Peringkat (Diatur Sistem)</label>
-                  <div className="bg-[#11131A] border border-gray-700 rounded-2xl p-6 relative overflow-hidden">
-                    {/* Efek Garis Polisi biar kesannya di-lock */}
-                    <div className="absolute top-0 left-0 w-full h-1 bg-[#F59E0B]"></div>
-                    
-                    <p className="text-xs text-gray-400 mb-4 text-center">Berdasarkan kategori <strong className="text-white">{formData.kategori}</strong>, misi ini dikunci pada:</p>
-                    
-                    {/* Tampilan Dinamis Berdasarkan State formData yang otomatis berubah */}
-                    <div className="flex items-center justify-between bg-[#0A0A1A] rounded-xl p-4 border border-gray-800">
-                      <div>
-                        <div className="text-gray-500 text-[10px] mb-1 uppercase tracking-widest">Peringkat Misi</div>
-                        <div className={`text-xl font-bold font-pixel ${SYSTEM_RATES[formData.kategori]?.color || 'text-white'}`}>
-                          Rank - {formData.rank}
-                        </div>
-                      </div>
-                      <div className={`px-3 py-1 rounded text-xs font-bold ${SYSTEM_RATES[formData.kategori]?.bg || 'bg-gray-800'} ${SYSTEM_RATES[formData.kategori]?.color || 'text-white'}`}>
-                        {SYSTEM_RATES[formData.kategori]?.label || 'Menengah'}
-                      </div>
-                    </div>
 
-                    <div className="mt-4 text-center">
-                       <p className="text-gray-500 text-[10px] uppercase tracking-widest mb-1">Total Hadiah Siswa</p>
-                       <h3 className="text-[#F59E0B] text-4xl font-bold tracking-wider font-pixel drop-shadow-[0_0_10px_rgba(245,158,11,0.5)]">
-                         +{formData.xp} XP
-                       </h3>
-                    </div>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="text-white text-sm font-bold flex items-center gap-2 mb-2"><span className="text-gray-400">📅</span> Batas waktu berakhir</label>
-                  <input type="date" required value={formData.deadline} onChange={e => setFormData({...formData, deadline: e.target.value})} className="w-full bg-[#11131A] border border-gray-700 rounded-lg p-3 text-white text-sm focus:border-[#F59E0B] outline-none [color-scheme:dark]" />
-                </div>
-              </div>
-              <div className="col-span-1 md:col-span-2 mt-4 flex justify-center">
-                <button type="submit" disabled={isLoading} className="bg-[#F59E0B] hover:bg-yellow-600 text-black font-bold py-3 px-8 rounded-xl shadow-[0_0_15px_rgba(245,158,11,0.5)] transition-all transform active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed">
-                  {isLoading ? 'Menancapkan...' : 'Tancapkan ke Papan Misi!'}
+              <div className="flex justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className="px-4 py-2.5 text-sm text-[#A6A096] hover:text-[#F2F2F0] cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={isLoading}
+                  className="xp-chamfer bg-[#F2F2F0] text-[#0E0D0C] hover:bg-[#E8A317] disabled:opacity-50 px-6 py-2.5 text-sm font-bold transition-colors cursor-pointer"
+                >
+                  {isLoading ? 'Menerbitkan...' : 'Terbitkan Misi'}
                 </button>
               </div>
             </form>
@@ -307,114 +407,160 @@ export default function KanbanBoard({ quests = [] }) {
         </div>
       )}
 
-      {/* Sisa Modal Review & Rating aman di bawah sini... */}
-      {/* 🔥 ================= MODAL BOUNTY REVIEW ================= 🔥 */}
-      {isReviewModalOpen && selectedSubmission && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm px-4">
-          <div className="bg-[#0A0A1A] border-2 border-[#F59E0B] rounded-3xl w-full max-w-4xl p-8 relative shadow-[0_0_50px_rgba(245,158,11,0.3)]">
-             <button onClick={() => setIsReviewModalOpen(false)} className="absolute top-6 right-8 text-white hover:text-red-500 font-bold text-2xl">X</button>
-             <div className="flex justify-between items-center mb-10 mt-2 pr-10">
-               <h1 className="text-4xl font-bold tracking-widest font-pixel uppercase">Bounty review</h1>
-               <span className="text-orange-500 font-pixel text-4xl"> Rank - {quests.find(q => q.id === selectedSubmission.questId)?.rank || 'A'}</span>
-             </div>
-             <div className="flex flex-col md:flex-row gap-8">
-               <div className="bg-[#11131A] border border-gray-800 rounded-2xl p-6 flex-1">
-                 <h3 className="text-[#F59E0B] font-bold mb-4 flex items-center gap-2">📜 Syarat & Ketentuan (Requirements) :</h3>
-                 <ul className="space-y-3 text-sm text-gray-300">
-                    <li className="flex gap-3"><span>•</span> Skill yang Dibutuhkan: Sesuai kategori misi.</li>
-                    <li className="flex gap-3"><span>•</span> Batas Waktu (Deadline): 3 Hari setelah misi diambil.</li>
-                    <li className="flex gap-3"><span>•</span> Format Pengumpulan: Link Google Drive (Kualitas tinggi).</li>
-                 </ul>
-               </div>
-               <div className="bg-[#11131A] border border-gray-800 rounded-2xl p-6 flex-1">
-                 <h3 className="text-[#F59E0B] font-bold mb-4 flex items-center gap-2">⚔️ Misi Pahlawan (Dari {selectedSubmission.student?.username || 'Pahlawan'}) :</h3>
-                 <p className="text-xs md:text-sm text-white/80 leading-relaxed italic mb-6">"{selectedSubmission.pesanUMKM || 'Tidak ada pesan dari pahlawan.'}"</p>
-                 <a href={selectedSubmission.fileUrl} target="_blank" rel="noopener noreferrer" className="bg-[#1A1D26] border border-gray-700 rounded-xl p-4 flex items-center gap-4 hover:border-[#F59E0B] transition-all transform active:scale-95 shadow-lg w-max">
-                   <div className="w-12 h-10 bg-gray-800 rounded-lg flex items-center justify-center text-red-500">📎</div>
-                   <div className="flex-1 pr-4">
-                     <h4 className="font-bold text-sm text-white">{quests.find(q => q.id === selectedSubmission.questId)?.title || 'File Hasil Pahlawan'}</h4>
-                     <p className="text-[10px] text-gray-400">Klik untuk melihat file</p>
-                   </div>
-                 </a>
-               </div>
-             </div>
-             <div className="mt-10 mb-8 max-w-lg mx-auto">
-               <textarea required value={rejectMessage} onChange={e => setRejectMessage(e.target.value)} rows={3} className="w-full bg-[#11131A] border border-gray-700 rounded-xl p-4 text-white text-sm focus:border-[#F59E0B] outline-none" placeholder="Tuliskan alasan revisi bos... (wajib isi jika mau nolak)"></textarea>
-             </div>
-             <div className="flex flex-col gap-4 max-w-sm mx-auto">
-               <button onClick={() => handleReviewAction(selectedSubmission.id, 'reject', rejectMessage)} disabled={isSubmitting || !rejectMessage} className={`w-full py-4 rounded-xl text-white font-bold tracking-widest transition-all transform active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed uppercase ${isSubmitting ? 'bg-gray-600' : 'bg-[#E11D48] hover:bg-red-700'}`}>
-                {isSubmitting ? 'MEREVISI...' : 'Revisi'}
-               </button>
-               <button onClick={goToRatingModal} className={`w-full py-4 rounded-xl text-black font-bold tracking-widest transition-all transform active:scale-95 shadow-[0_5px_0_rgb(180,120,0)] uppercase bg-[#F59E0B] hover:bg-yellow-600`}>
-                Acc
-               </button>
-             </div>
-          </div>
-        </div>
-      )}
-
-      {/* 🔥 MODAL 2: BERI PENILAIAN & FEEDBACK 🔥 */}
-      {isRatingModalOpen && selectedSubmission && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/80 backdrop-blur-sm px-4">
-          <div className="bg-[#11131A] border border-gray-800 rounded-[2rem] w-full max-w-md p-8 relative shadow-2xl">
-            <h2 className="text-center text-white font-bold text-xl mb-8 tracking-wide">Beri Penilaian Pahlawan</h2>
-            
-            <div className="flex items-center gap-4 mb-8">
-              <div className="w-14 h-14 rounded-full overflow-hidden bg-gray-800 shrink-0 border-2 border-gray-700">
-                <img src={`https://api.dicebear.com/7.x/pixel-art/svg?seed=${selectedSubmission.student?.username}&backgroundColor=transparent`} alt="avatar" className="w-full h-full object-cover" />
+      {/* Modal Tinjau Karya */}
+      {selectedSubmission && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="review-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0E0D0C]/85 px-4"
+          onClick={() => setSelectedSubmission(null)}
+        >
+          <div
+            className="w-full max-w-xl bg-[#171614] border border-[#2A2723] p-6 sm:p-8 max-h-[90dvh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-4 pb-4 border-b border-[#2A2723]">
+              <div>
+                <h2 id="review-modal-title" className="font-display text-xl font-bold text-[#F2F2F0]">
+                  Tinjau Karya Siswa
+                </h2>
+                <p className="text-xs text-[#A6A096] mt-0.5">{selectedSubmission.questTitle}</p>
               </div>
-              <div className="flex flex-col flex-1">
-                <h3 className="text-white font-bold text-lg leading-tight">{selectedSubmission.student?.username || 'Pahlawan'}</h3>
-                <p className="text-gray-400 text-xs">Level {selectedSubmission.student?.studentProgress?.[0]?.level || '??'}</p>
-              </div>
-              <div className="w-[1px] h-10 bg-gray-700 mx-2"></div>
-              <p className="text-[10px] text-gray-400 leading-relaxed flex-1 italic">
-                Bagaimana hasil kerja dari pahlawan {selectedSubmission.student?.username}?
-              </p>
+              <button
+                type="button"
+                onClick={() => setSelectedSubmission(null)}
+                aria-label="Tutup modal tinjau"
+                className="p-1 text-[#A6A096] hover:text-[#F2F2F0] cursor-pointer"
+              >
+                <X size={20} />
+              </button>
             </div>
 
-            <div className="flex justify-center gap-2 mb-8">
-              {[1, 2, 3, 4, 5].map((s) => (
-                <button 
-                key={s} 
-                onClick={() => setRating(s)} 
-                className={`text-5xl transition-all transform active:scale-75 hover:scale-110 ${rating >= s ? 'grayscale-0 drop-shadow-[0_0_15px_rgba(245,158,11,0.8)]' : 'grayscale opacity-20'}`}
+            {modalError && (
+              <div role="alert" className="mt-4 p-3 bg-[#2B1717] text-[#FCA5A5] text-sm">
+                {modalError}
+              </div>
+            )}
+
+            <div className="mt-5 space-y-4">
+              <div className="bg-[#0E0D0C] border border-[#2A2723] p-4 space-y-2">
+                <p className="text-xs text-[#A6A096]">
+                  Dikumpulkan oleh{' '}
+                  <span className="font-semibold text-[#F2F2F0]">
+                    {selectedSubmission.student?.username || 'Siswa SMK'}
+                  </span>
+                </p>
+                {selectedSubmission.feedback && (
+                  <p className="text-sm text-[#D6CFC2] leading-relaxed">
+                    {selectedSubmission.feedback}
+                  </p>
+                )}
+                <a
+                  href={selectedSubmission.fileUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#E8A317] hover:underline pt-1"
                 >
-                  ⭐
-                </button>
-              ))}
-            </div>
+                  <span>Buka Tautan Hasil Karya</span>
+                  <ExternalLink size={14} />
+                </a>
+              </div>
 
-            <div className="mb-8">
-              <textarea 
-                value={feedbackText} 
-                onChange={e => setFeedbackText(e.target.value)} 
-                rows={3} 
-                className="w-full bg-[#0A0A1A] border border-gray-700 rounded-xl p-4 text-white text-sm focus:border-[#F59E0B] outline-none resize-none" 
-                placeholder="Cerita singkat siswa ini..."
-              ></textarea>
-            </div>
-
-            <div className="flex gap-4">
-              <button 
-                onClick={() => setIsRatingModalOpen(false)} 
-                disabled={isSubmitting} 
-                className="flex-1 py-3 border border-gray-600 hover:border-gray-400 text-gray-300 font-bold rounded-xl transition-all disabled:opacity-50 text-sm"
-              >
-                Nanti saja
-              </button>
-              <button 
-                onClick={() => handleReviewAction(selectedSubmission.id, 'approve', feedbackText, rating)} 
-                disabled={isSubmitting} 
-                className="flex-1 py-3 bg-[#F59E0B] hover:bg-yellow-600 text-black font-bold rounded-xl shadow-[0_4px_0_rgb(180,120,0)] transition-all transform active:translate-y-1 active:shadow-none disabled:opacity-50 text-sm"
-              >
-                {isSubmitting ? 'Memproses...' : 'Kirim & Cairkan XP'}
-              </button>
+              {reviewMode === 'review' ? (
+                <div className="space-y-4">
+                  <div>
+                    <label htmlFor="kanban-reject-note" className="block text-sm font-semibold text-[#F2F2F0] mb-1.5">
+                      Catatan revisi (isi jika perlu perbaikan)
+                    </label>
+                    <textarea
+                      id="kanban-reject-note"
+                      rows={3}
+                      value={rejectMessage}
+                      onChange={(e) => setRejectMessage(e.target.value)}
+                      placeholder="Contoh: Mohon perbesar ukuran font harga agar jelas di cetak."
+                      className="w-full bg-[#0E0D0C] border border-[#2A2723] px-3.5 py-2.5 text-sm text-[#F2F2F0] focus:border-[#E8A317]"
+                    />
+                  </div>
+                  <div className="flex flex-wrap justify-end gap-3">
+                    <button
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={() => handleReviewAction('reject')}
+                      className="px-4 py-2.5 text-sm font-semibold border border-[#2A2723] bg-[#23211E] hover:bg-[#2B1717] text-[#FCA5A5] cursor-pointer"
+                    >
+                      Minta Revisi
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={() => {
+                        setModalError('');
+                        setReviewMode('approve');
+                      }}
+                      className="xp-chamfer bg-[#E8A317] text-[#0E0D0C] hover:bg-[#F2F2F0] px-5 py-2.5 text-sm font-bold cursor-pointer"
+                    >
+                      Setujui & Beri Nilai
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div>
+                    <p className="text-sm font-semibold text-[#F2F2F0] mb-2">Nilai hasil karya (1 sampai 5)</p>
+                    <div className="flex gap-2">
+                      {[1, 2, 3, 4, 5].map((score) => (
+                        <button
+                          key={score}
+                          type="button"
+                          onClick={() => setRating(score)}
+                          className={`w-10 h-10 text-sm font-bold tabular-nums border transition-colors cursor-pointer ${
+                            rating === score
+                              ? 'bg-[#E8A317] text-[#0E0D0C] border-[#E8A317]'
+                              : 'bg-[#0E0D0C] text-[#D6CFC2] border-[#2A2723] hover:border-[#A6A096]'
+                          }`}
+                        >
+                          {score}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <label htmlFor="kanban-approve-note" className="block text-sm font-semibold text-[#F2F2F0] mb-1.5">
+                      Ulasan singkat untuk portofolio siswa
+                    </label>
+                    <textarea
+                      id="kanban-approve-note"
+                      rows={3}
+                      value={feedbackText}
+                      onChange={(e) => setFeedbackText(e.target.value)}
+                      placeholder="Contoh: Desain rapi, langsung kami pakai di meja kedai."
+                      className="w-full bg-[#0E0D0C] border border-[#2A2723] px-3.5 py-2.5 text-sm text-[#F2F2F0] focus:border-[#E8A317]"
+                    />
+                  </div>
+                  <div className="flex justify-end gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setReviewMode('review')}
+                      className="px-4 py-2.5 text-sm text-[#A6A096] hover:text-[#F2F2F0] cursor-pointer"
+                    >
+                      Kembali
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={() => handleReviewAction('approve')}
+                      className="xp-chamfer bg-[#F2F2F0] text-[#0E0D0C] hover:bg-[#E8A317] disabled:opacity-50 px-5 py-2.5 text-sm font-bold cursor-pointer"
+                    >
+                      {isSubmitting ? 'Memproses...' : 'Setujui & Cairkan XP'}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>
       )}
-
     </section>
   );
 }

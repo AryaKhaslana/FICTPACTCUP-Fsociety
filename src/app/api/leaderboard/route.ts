@@ -1,42 +1,15 @@
-import { NextResponse } from "next/server";
-import { PrismaClient } from "@prisma/client";
+import { apiOk, apiError } from '@/lib/api';
+import { getLeaderboardSafe } from '@/lib/dataService';
 
-const prisma = new PrismaClient();
-
-export async function GET(request) {
-    try {
-        const leaderboardData = await prisma.studentProgress.findMany({
-            take: 10,
-            orderBy: {
-                currentXp: 'desc',
-            },
-
-            include: {
-                user: {
-                    select: {
-                        username: true,
-                        avatarUrl: true,
-                    },
-                },
-                skill: {
-                    select: {
-                        name: true,
-                        iconUrl: true
-                    }
-                }
-            },
-        });
-
-        return NextResponse.json({
-            success: true,
-            message: "data leaderboard berhasil ditarik",
-            data: leaderboardData,
-        }, { status: 200 });
-    } catch (error) {
-        console.error(" data nya rusak nih, ada error di lb", error);
-        return NextResponse.json ({
-            success: false,
-            message: "server lagi ngambek woeee",
-        }, { status: 500 }) 
-    }
+export async function GET(request: Request) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const period = (searchParams.get('period') || 'all').toLowerCase();
+    const validPeriod = ['all', 'month', 'week'].includes(period) ? period : 'all';
+    const leaderboard = await getLeaderboardSafe(validPeriod);
+    return apiOk(leaderboard, 'Data peringkat dimuat.');
+  } catch (error) {
+    console.error('Error fetching leaderboard:', error);
+    return apiError('Gagal memuat data peringkat.', 500, 'LEADERBOARD_ERROR');
+  }
 }

@@ -1,71 +1,63 @@
-import { cookies } from 'next/headers';
-import { jwtVerify } from 'jose';
-import prisma from '../../lib/prisma'; // 👈 Sesuaikan path prisma lu!
-import NavbarUMKM from '../components/NavbarUMKM/NavbarUMKM'; // 👈 Sesuaikan path Navbar UMKM!
-import AuthNav from '../components/Navbar/AuthNav'; // 👈 Sesuaikan path Navbar Siswa!
-import PublicProfileForm from './PublicProfileForm'; 
+export const dynamic = 'force-dynamic';
+
+import React from 'react';
+import { redirect } from 'next/navigation';
+import { getSessionUser } from '@/lib/auth';
+import { getUserSafe } from '@/lib/dataService';
+import { getInitials } from '@/lib/questMedia';
+import Navbar from '../components/Navbar';
+import PublicProfileForm from './PublicProfileForm';
 import SecurityForm from './SecurityForm';
 
+export const metadata = {
+  title: 'Pengaturan Akun | XPACT',
+};
+
 export default async function SettingsPage() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get('fictpact_token')?.value;
-
-  let user = null;
-
-  if (token) {
-    try {
-      const secret = new TextEncoder().encode(process.env.JWT_SECRET);
-      const { payload } = await jwtVerify(token, secret);
-      // Cek ke DB siapa yang lagi login
-      user = await prisma.user.findUnique({
-        where: { id: Number(payload.id) },
-        select: { username: true, role: true, avatarUrl: true }
-      });
-    } catch (err) {
-      console.error("Token error broskie!");
-    }
+  const session = await getSessionUser();
+  if (!session || !session.id) {
+    redirect('/login');
   }
 
+  const user = await getUserSafe(session.id);
   if (!user) {
-    return <div className="p-10 text-white">Lu belum login broskie!</div>;
+    redirect('/login');
   }
+
+  const roleLabel = user.role === 'UMKM' ? 'Mitra UMKM' : 'Siswa SMK';
 
   return (
-    <main className="min-h-screen bg-[#040414] text-white pb-20">
-      
-      {/* 🔥 1. LOGIKA NAVBAR PINTER 🔥 */}
-      {/* Kalo UMKM panggil NavbarUMKM, kalo bukan panggil AuthNav Siswa */}
-      {user.role === 'UMKM' ? (
-        <NavbarUMKM userName={user.username} userAvatar={user.avatarUrl} />
-      ) : (
-        <AuthNav userName={user.username} userAvatar={user.avatarUrl} />
-      )}
+    <div className="min-h-dvh bg-[#0E0D0C] text-[#F2F2F0] pb-24">
+      <Navbar user={user} />
 
-      <div className="max-w-5xl mx-auto px-6 mt-8">
-        
-        {/* 🔥 2. HEADER DYNAMIC (Gak hardcode Nasgor lagi!) 🔥 */}
-        <div className="flex items-center gap-6 mb-12 border-b border-[#1e293b] pb-8">
-          <img
-            src={user.avatarUrl || "https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&q=80&w=300"}
-            alt="Profile"
-            className="w-24 h-24 rounded-full object-cover border-4 border-[#1e293b] shadow-xl"
-          />
+      <main className="mx-auto max-w-[960px] px-4 sm:px-6 pt-8 space-y-8">
+        <header className="flex items-center gap-4 pb-6 border-b border-[#2A2723]">
+          {user.avatarUrl ? (
+            <img
+              src={user.avatarUrl}
+              alt={user.username}
+              width={64}
+              height={64}
+              className="w-16 h-16 object-cover bg-[#23211E] shrink-0"
+            />
+          ) : (
+            <span className="w-16 h-16 bg-[#23211E] text-[#E8A317] font-display text-xl font-bold flex items-center justify-center shrink-0">
+              {getInitials(user.username)}
+            </span>
+          )}
           <div>
-            <h1 className="text-3xl md:text-4xl font-bold uppercase tracking-wider">
-              {user.username}
+            <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#F2F2F0]">
+              Pengaturan Akun
             </h1>
-            <p className="text-gray-400 text-sm tracking-widest mt-2 uppercase">
-              YOUR PERSONAL ACCOUNT • <span className="text-[#f59e0b] font-bold">{user.role}</span>
+            <p className="mt-1 text-sm text-[#A6A096]">
+              {user.username} · {roleLabel}
             </p>
           </div>
-        </div>
+        </header>
 
-        {/* 🔥 3. KIRIM ROLE KE FORM BIAR LABELNYA MENYESUAIKAN 🔥 */}
-        <PublicProfileForm userRole={user.role} />
-
-        <SecurityForm userRole={user.role} />
-        
-      </div>
-    </main>
+        <PublicProfileForm userRole={user.role} initialUser={user} />
+        <SecurityForm email={user.email} />
+      </main>
+    </div>
   );
 }

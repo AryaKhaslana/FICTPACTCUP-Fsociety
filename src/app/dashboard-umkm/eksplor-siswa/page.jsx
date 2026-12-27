@@ -1,45 +1,34 @@
-import EksplorSiswaPage from "./EksplorSiswa";
-import NavbarUMKM from "../../components/NavbarUMKM/NavbarUMKM";
-import { cookies } from 'next/headers';
-import { jwtVerify } from 'jose';
-import prisma from '../../../lib/prisma'; // 👈 Sesuaikan path Prisma lu!
+export const dynamic = 'force-dynamic';
+
+import React from 'react';
+import { redirect } from 'next/navigation';
+import { getSessionUser } from '@/lib/auth';
+import { getUserSafe } from '@/lib/dataService';
+import EksplorSiswaPage from './EksplorSiswa';
+import NavbarUMKM from '../../components/NavbarUMKM/NavbarUMKM';
+
+export const metadata = {
+  title: 'Cari Siswa SMK | XPACT',
+};
 
 export default async function EksplorPage() {
-  
-  // 🔥 1. TARIK DATA KLIEN UMKM YANG LAGI LOGIN BUAT NAVBAR 🔥
-  const cookieStore = await cookies();
-  const token = cookieStore.get('fictpact_token')?.value; 
-  let loggedInUser = null;
+  const session = await getSessionUser();
+  if (!session || !session.id) {
+    redirect('/login');
+  }
 
-  if (token) {
-    try {
-      const secret = new TextEncoder().encode(process.env.JWT_SECRET);
-      const { payload } = await jwtVerify(token, secret);
-      
-      loggedInUser = await prisma.user.findUnique({
-        where: { id: Number(payload.id) },
-        select: { username: true, avatarUrl: true }
-      });
-    } catch (error) {
-      console.error("Token error di Eksplor Page!");
-    }
+  const loggedInUser = await getUserSafe(session.id);
+  if (!loggedInUser) {
+    redirect('/login');
+  }
+  if (loggedInUser.role === 'STUDENT') {
+    redirect('/dashboard-siswa');
   }
 
   return (
-    // Background itemnya hapus aja, soalnya di dalem EksplorSiswaPage udah ada bg-gradient yang lebih keren!
-    <div className="min-h-screen bg-[#05050A]">
-      
-      {/* 🔥 2. OPER DATA KE NAVBAR BIAR FOTO & NAMANYA MUNCUL 🔥 */}
-      <NavbarUMKM 
-        userName={loggedInUser?.username || "Klien UMKM"} 
-        userAvatar={loggedInUser?.avatarUrl} 
-      />
-
-      {/* 3. BUNGKUS KONTEN PAKE PADDING TOP (pt-24) BIAR GAK KETUTUPAN NAVBAR */}
-      <div className="pt-24">
-        <EksplorSiswaPage />
-      </div>
-
+    <div className="min-h-screen bg-[#0E0D0C] text-[#F2F2F0]">
+      <NavbarUMKM userName={loggedInUser.username || 'Mitra UMKM'} userAvatar={loggedInUser.avatarUrl} />
+      <EksplorSiswaPage />
     </div>
   );
 }

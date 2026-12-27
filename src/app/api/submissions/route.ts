@@ -1,40 +1,50 @@
-import { NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
+import prisma from '@/lib/prisma';
+import { apiOk, apiError, requireAuth, parsePositiveInt, isSafeHttpUrl } from '@/lib/api';
+import { getDemoStore, isDbUnreachable } from '@/lib/demoStore';
 
-// JURUS SAKTI: Panggil Prisma langsung di sini, ga perlu pusing mikirin folder lib!
-const prisma = global.prisma || new PrismaClient();
-if (process.env.NODE_ENV !== 'production') global.prisma = prisma;
+export async function POST(request: Request) {
+  const { session, error } = await requireAuth(request, ['STUDENT']);
+  if (error) return error;
 
-export async function POST(request) {
+  const currentUserId = Number(session.id);
+  const body = await request.json().catch(() => null);
+  const submissionId = parsePositiveInt(body?.submissionId);
+  const fileUrl = typeof body?.fileUrl === 'string' ? body.fileUrl.trim() : '';
+  const pesanUMKM = typeof body?.pesanUMKM === 'string' ? body.pesanUMKM.trim().slice(0, 1000) : '';
+
+  if (!submissionId) {
+    return apiError('ID pengumpulan tidak valid.', 400, 'INVALID_SUBMISSION_ID');
+  }
+  if (!isSafeHttpUrl(fileUrl)) {
+    return apiError('Masukkan tautan hasil yang valid diawali https:// atau http://.', 422, 'INVALID_URL');
+  }
+
   try {
-    const body = await request.json();
-    const { fileUrl, submissionId, pesanUMKM } = body;
+    const targetSub = await prisma.submission.findUnique({ where: { id: submissionId } });
+    if (!targetSub) return apiError('Data pengerjaan misi tidak ditemukan.', 404, 'SUBMISSION_NOT_FOUND');
+    if (targetSub.studentId !== currentUserId) return apiError('Anda tidak berhak mengubah pengumpulan misi ini.', 403, 'FORBIDDEN');
+    if (targetSub.status === 'APPROVED') return apiError('Misi ini sudah disetujui UMKM dan tidak dapat diubah lagi.', 409, 'ALREADY_APPROVED');
 
-    // Cek kalau input kosong
-    if (!fileUrl || !submissionId) {
-      return NextResponse.json({ success: false, message: "Link tugas atau ID kosong woy!" }, { status: 400 });
-    }
-
-    // UPDATE DATABASE (Ubah status jadi APPROVED sesuai database lu)
     const updatedSubmission = await prisma.submission.update({
-      where: {
-        id: Number(submissionId)
-      },
-      data: {
-        fileUrl: fileUrl,
-        status: 'PENDING', 
-        feedback: pesanUMKM 
-      }
+      where: { id: submissionId },
+      data: { fileUrl, status: 'PENDING', feedback: pesanUMKM },
     });
 
-    return NextResponse.json({
-      success: true,
-      message: "Tugas berhasil dikumpul bro, mantap!",
-      data: updatedSubmission
-    }, { status: 200 });
-
-  } catch (error) {
-    console.error("ALASAN SERVER MELEDAK:", error);
-    return NextResponse.json({ success: false, message: "Server meledak pas ngumpulin tugas!" }, { status: 500 });
+    return apiOk(updatedSubmission, 'Hasil karya terkirim dan menunggu penilaian UMKM.', 200);
+  } catch (err) {
+    if (isDbUnreachable(err)) {
+      const store = getDemoStore();
+      const target = store.submissions.find((s) => s.id === submissionId);
+      if (!target) return apiError('Data pengerjaan misi tidak ditemukan.', 404, 'SUBMISSION_NOT_FOUND');
+      if (target.studentId !== currentUserId) return apiError('Anda tidak berhak mengubah pengumpulan misi ini.', 403, 'FORBIDDEN');
+      if (target.status === 'APPROVED') return apiError('Misi sudah disetujui.', 409, 'ALREADY_APPROVED');
+      target.fileUrl = fileUrl;
+      target.status = 'PENDING';
+      target.feedback = pesanUMKM;
+      target.updatedAt = new Date();
+      return apiOk(target, 'Hasil karya terkirim dan menunggu penilaian UMKM.', 200);
+    }
+    console.error('Error submitting quest result:', err);
+    return apiError('Gagal mengirim hasil misi ke server.', 500, 'SUBMISSION_ERROR');
   }
 }

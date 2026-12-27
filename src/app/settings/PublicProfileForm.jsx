@@ -1,185 +1,171 @@
-"use client";
-import React, { useState, useEffect } from 'react';
+'use client';
 
-const PublicProfileForm = ({ userRole = 'UMKM' }) => {
-  // 1. Kasih fallback image URL biar gak nembak string kosong pas pertama render
-  const defaultAvatar = 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&q=80&w=300';
-  const defaultBanner = 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&q=80&w=1000';
+import React, { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { getInitials } from '@/lib/questMedia';
 
+export default function PublicProfileForm({ userRole = 'STUDENT', initialUser = {} }) {
+  const router = useRouter();
   const [formData, setFormData] = useState({
-    username: '',
-    bio: '',
-    avatarUrl: defaultAvatar,
-    coverUrl: defaultBanner, 
-    newPassword: ''
+    username: initialUser.username || '',
+    bio: initialUser.bio || '',
+    avatarUrl: initialUser.avatarUrl || '',
+    coverUrl: initialUser.coverUrl || '',
   });
   const [isLoading, setIsLoading] = useState(false);
+  const [status, setStatus] = useState(null);
 
-  // 1. TARIK DATA DARI DATABASE 
-  useEffect(() => {
-    const fetchProfile = async () => {
-      try {
-        const res = await fetch('/api/user'); 
-        const data = await res.json();
-        
-        if (data.success) {
-          setFormData({
-            username: data.user.username || '',
-            bio: data.user.bio || '',
-            avatarUrl: data.user.avatarUrl || defaultAvatar,
-            coverUrl: data.user.coverUrl || defaultBanner,
-            newPassword: ''
-          });
-        }
-      } catch (error) {
-        console.error("Gagal ambil data profil broskie!", error);
-      }
-    };
-    fetchProfile();
-  }, []);
-
-  // 2. FUNGSI UPDATE KE DATABASE
-  const handleUpdate = async () => {
+  const handleSubmit = async (e) => {
+    e.preventDefault();
     setIsLoading(true);
+    setStatus(null);
+
     try {
-      const res = await fetch('/api/user', { 
+      const res = await fetch('/api/user', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData),
       });
-      
       const data = await res.json();
       if (res.ok && data.success) {
-        alert("Siuuu! Data berhasil diperbarui bosku! 🔥");
-        setFormData({ ...formData, newPassword: '' }); 
+        setStatus({ type: 'success', text: 'Profil berhasil diperbarui.' });
+        router.refresh();
       } else {
-        alert("Gagal update: " + data.message);
+        setStatus({ type: 'error', text: data.message || 'Gagal memperbarui profil.' });
       }
-    } catch (error) {
-      alert("Waduh, server lagi ngambek nih broskie.");
-      console.error(error);
+    } catch {
+      setStatus({ type: 'error', text: 'Gagal terhubung ke server. Coba lagi.' });
     } finally {
       setIsLoading(false);
     }
   };
 
-  const handleEditFoto = () => {
-    const newUrl = prompt("Masukkan Link (URL) Foto Profil Baru:");
-    // Validasi sederhana biar user gak masukin string kosong atau cuma spasi
-    if (newUrl && newUrl.trim() !== '') {
-      setFormData({ ...formData, avatarUrl: newUrl });
-    }
-  };
-
-  // 🔥 FUNGSI BARU BUAT EDIT BANNER 🔥
-  const handleEditBanner = () => {
-    const newUrl = prompt("Masukkan Link (URL) Foto Banner Baru:");
-    // Validasi sederhana biar user gak masukin string kosong atau cuma spasi
-    if (newUrl && newUrl.trim() !== '') {
-      setFormData({ ...formData, coverUrl: newUrl });
-    }
-  };
-
-  // Fungsi buat riset form kalo kepencet batal (opsional, tapi bagus buat UX)
-  const handleCancel = () => {
-    // Lu bisa nembak API fetchProfile lagi disini, atau ngosongin form sementara.
-    // Di sini gue contohin reload aja atau bisa dibiarin kosongin fungsi ini.
-    window.location.reload(); 
+  const handleReset = () => {
+    setFormData({
+      username: initialUser.username || '',
+      bio: initialUser.bio || '',
+      avatarUrl: initialUser.avatarUrl || '',
+      coverUrl: initialUser.coverUrl || '',
+    });
+    setStatus(null);
   };
 
   return (
-    <div className="flex flex-col gap-10 animate-in fade-in duration-700 w-full max-w-5xl mb-12">
-      
-      {/* SECTION 1: PROFIL PUBLIK */}
-      <div className="bg-[#0A0D1A] rounded-2xl border border-gray-800 p-6 md:p-8">
-        
-        {/* 🔥 AREA EDIT BANNER 🔥 */}
-        <div className="w-full h-40 md:h-56 bg-gray-800 rounded-xl relative overflow-hidden mb-12 group border border-gray-700">
-          <img 
-            src={formData.coverUrl} 
-            alt="Banner Cover" 
-            className="w-full h-full object-cover opacity-60 group-hover:opacity-40 transition-opacity"
+    <section
+      aria-labelledby="public-profile-heading"
+      className="bg-[#171614] border border-[#2A2723] p-6 sm:p-8"
+    >
+      <h2 id="public-profile-heading" className="font-display text-lg font-bold text-[#F2F2F0]">
+        Profil Publik
+      </h2>
+      <p className="mt-1 text-sm text-[#A6A096]">
+        Informasi ini ditampilkan pada papan misi dan halaman profil Anda.
+      </p>
+
+      {status && (
+        <div
+          role="alert"
+          className={`mt-5 p-3.5 text-sm ${
+            status.type === 'success'
+              ? 'bg-[#14261C] text-[#A7F3D0]'
+              : 'bg-[#2B1717] text-[#FCA5A5]'
+          }`}
+        >
+          {status.text}
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+        <div className="flex items-center gap-4">
+          {formData.avatarUrl ? (
+            <img
+              src={formData.avatarUrl}
+              alt="Pratinjau foto profil"
+              width={56}
+              height={56}
+              className="w-14 h-14 object-cover bg-[#23211E] shrink-0"
+            />
+          ) : (
+            <span className="w-14 h-14 bg-[#23211E] text-[#E8A317] font-display text-lg font-bold flex items-center justify-center shrink-0">
+              {getInitials(formData.username)}
+            </span>
+          )}
+          <div className="flex-1 min-w-0">
+            <label htmlFor="prof-avatar" className="block text-sm font-semibold text-[#F2F2F0] mb-1.5">
+              URL foto profil (opsional)
+            </label>
+            <input
+              id="prof-avatar"
+              type="text"
+              value={formData.avatarUrl}
+              onChange={(e) => setFormData({ ...formData, avatarUrl: e.target.value })}
+              placeholder="/dita-profil.png atau https://..."
+              className="w-full bg-[#0E0D0C] border border-[#2A2723] px-3.5 py-2.5 text-sm text-[#F2F2F0] placeholder-[#736E66] focus:border-[#E8A317]"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+          <div>
+            <label htmlFor="prof-name" className="block text-sm font-semibold text-[#F2F2F0] mb-1.5">
+              {userRole === 'UMKM' ? 'Nama usaha' : 'Nama lengkap'}
+            </label>
+            <input
+              id="prof-name"
+              type="text"
+              required
+              value={formData.username}
+              onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+              className="w-full bg-[#0E0D0C] border border-[#2A2723] px-3.5 py-2.5 text-sm text-[#F2F2F0] focus:border-[#E8A317]"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="prof-cover" className="block text-sm font-semibold text-[#F2F2F0] mb-1.5">
+              URL gambar sampul (opsional)
+            </label>
+            <input
+              id="prof-cover"
+              type="text"
+              value={formData.coverUrl}
+              onChange={(e) => setFormData({ ...formData, coverUrl: e.target.value })}
+              placeholder="/kopiumbg.png atau https://..."
+              className="w-full bg-[#0E0D0C] border border-[#2A2723] px-3.5 py-2.5 text-sm text-[#F2F2F0] placeholder-[#736E66] focus:border-[#E8A317]"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label htmlFor="prof-bio" className="block text-sm font-semibold text-[#F2F2F0] mb-1.5">
+            {userRole === 'UMKM' ? 'Deskripsi usaha' : 'Bio dan keahlian'}
+          </label>
+          <textarea
+            id="prof-bio"
+            rows={3}
+            value={formData.bio}
+            onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
+            placeholder="Ceritakan fokus usaha atau bidang keahlian SMK Anda."
+            className="w-full bg-[#0E0D0C] border border-[#2A2723] px-3.5 py-2.5 text-sm text-[#F2F2F0] placeholder-[#736E66] focus:border-[#E8A317] resize-none"
           />
-          <button 
-            type="button" // 👈 Biasakan pakai type="button" biar gak aneh-aneh
-            onClick={handleEditBanner}
-            className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-[#f59e0b] hover:bg-[#d97706] text-black px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-widest shadow-[0_4px_0_rgb(180,83,9)] active:shadow-none active:translate-y-[4px] transition-all flex items-center gap-2 opacity-0 group-hover:opacity-100"
+        </div>
+
+        <div className="flex justify-end gap-3 pt-2">
+          <button
+            type="button"
+            onClick={handleReset}
+            className="px-4 py-2.5 text-sm text-[#A6A096] hover:text-[#F2F2F0] cursor-pointer"
           >
-            <span>📷</span> Ubah Banner
+            Urungkan
+          </button>
+          <button
+            type="submit"
+            disabled={isLoading}
+            className="xp-chamfer bg-[#F2F2F0] text-[#0E0D0C] hover:bg-[#E8A317] disabled:opacity-50 px-5 py-2.5 text-sm font-bold transition-colors cursor-pointer"
+          >
+            {isLoading ? 'Menyimpan...' : 'Simpan Profil'}
           </button>
         </div>
-
-        <div className="flex flex-col md:flex-row gap-12 items-start relative">
-          
-          {/* AREA EDIT AVATAR */}
-          <div className="relative mx-auto md:mx-0 -mt-24 md:-mt-28 z-10">
-            <div className="w-36 h-36 md:w-48 md:h-48 rounded-full overflow-hidden border-4 border-[#0A0D1A] bg-[#0f172a] shadow-xl">
-              <img 
-                src={formData.avatarUrl}
-                className="w-full h-full object-cover"
-                alt="Profil"
-              />
-            </div>
-
-            <button 
-              type="button" // 👈 Tambah type="button"
-              onClick={handleEditFoto}
-              className="absolute bottom-4 right-0 bg-[#f59e0b] hover:bg-[#d97706] text-black px-4 py-2 rounded-full text-[10px] font-black uppercase tracking-tighter shadow-[0_4px_0_rgb(180,83,9)] hover:shadow-[0_2px_0_rgb(180,83,9)] hover:translate-y-[2px] active:translate-y-[4px] active:shadow-none transition-all flex items-center gap-1 z-10"
-            >
-              <span>✏️</span> EDIT
-            </button>
-          </div>
-
-          <div className="flex-1 w-full space-y-6">
-            <div className="space-y-3">
-              <label className="text-sm font-bold text-white tracking-wide"> 
-                {userRole === 'STUDENT' ? 'Nama Pahlawan:' : 'Nama Klien:'} 
-              </label>
-              <input 
-                type="text"
-                value={formData.username}
-                onChange={(e) => setFormData({...formData, username: e.target.value})}
-                className="w-full bg-[#0f172a]/40 border border-[#1e293b] rounded-xl px-5 py-4 text-sm text-gray-300 focus:border-[#f59e0b] outline-none transition-all placeholder:text-gray-600 shadow-inner"
-                placeholder="Nama Anda..."
-              />
-            </div>
-
-            <div className="space-y-3">
-              <label className="text-sm font-bold text-white tracking-wide"> 
-                {userRole === 'STUDENT' ? 'Bio Pahlawan:' : 'Bio Klien:'} 
-              </label>
-              <textarea 
-                placeholder="Ketik yang anda mau ..."
-                value={formData.bio}
-                onChange={(e) => setFormData({...formData, bio: e.target.value})}
-                className="w-full bg-[#0f172a]/40 border border-[#1e293b] rounded-xl px-5 py-4 text-sm text-gray-300 h-32 resize-none focus:border-[#f59e0b] outline-none transition-all placeholder:text-gray-600 shadow-inner"
-              />
-            </div>
-
-            <div className="flex justify-end gap-4 pt-2">
-              <button 
-                type="button" // 👈 Tambah type="button"
-                onClick={handleCancel}
-                className="px-8 py-3 rounded-xl border border-[#1e293b] text-sm font-bold text-white hover:bg-[#1e293b]/50 transition-all"
-              >
-                Batal
-              </button>
-
-              <button 
-                type="button" // 👈 Tambah type="button" biar gak reload halaman saat update
-                onClick={handleUpdate}
-                disabled={isLoading}
-                className="px-8 py-3 rounded-xl bg-[#f59e0b] text-black font-extrabold text-sm uppercase tracking-wider shadow-[0_4px_0_rgb(180,83,9)] hover:shadow-[0_2px_0_rgb(180,83,9)] hover:translate-y-[2px] active:translate-y-[4px] active:shadow-none transition-all"
-              >
-                {isLoading ? 'Menyimpan...' : 'Perbarui profil'}
-              </button>
-            </div>
-
-          </div>
-        </div>
-      </div>
-    </div>
+      </form>
+    </section>
   );
-};
-
-export default PublicProfileForm;
+}

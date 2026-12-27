@@ -26,7 +26,7 @@ export default function MisiOpenList({ quests = [] }) {
                 
                 <div className="flex items-center gap-6 text-[11px] md:text-xs">
                   {/* XP ngambil dari DB */}
-                  <span className="text-gray-300 font-medium">+ {quest.xpReward || 0} XP</span>
+                  <span className="text-gray-300 font-medium">+ {quest.rewardXp || quest.xpReward || 0} XP</span>
                   
                   {/* Status (Anggep aja kalau nampil di sini berarti statusnya "Open") */}
                   <div className="flex items-center gap-2">

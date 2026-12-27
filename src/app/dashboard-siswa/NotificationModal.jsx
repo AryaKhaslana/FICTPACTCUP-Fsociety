@@ -1,143 +1,156 @@
-"use client";
+'use client';
+
 import React, { useState, useEffect } from 'react';
-import { X } from 'lucide-react';
+import { X, CheckCircle2, AlertCircle, Briefcase, Inbox } from 'lucide-react';
 
 export default function NotificationModal({ isOpen, onClose }) {
   const [notifications, setNotifications] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
-  // 🔥 TEMBAK API BACKEND PAS MODAL DIBUKA 🔥
   useEffect(() => {
-    if (isOpen) {
-      const fetchNotifData = async () => {
-        setIsLoading(true); 
-        try {
-          const res = await fetch('/api/notifications');
-          const response = await res.json();
-          if (response.success) {
-            setNotifications(response.data);
-          }
-        } catch (err) {
-          console.error("Gagal narik notif:", err);
-        } finally {
-          setIsLoading(false);
-        }
-      };
+    if (!isOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
-      fetchNotifData();
-    }
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    const fetchNotifData = async () => {
+      setIsLoading(true);
+      setErrorMsg('');
+      try {
+        const res = await fetch('/api/notifications');
+        const response = await res.json();
+        if (!active) return;
+        if (res.ok && response.success) {
+          setNotifications(Array.isArray(response.data) ? response.data : []);
+        } else {
+          setErrorMsg(response.message || 'Gagal memuat kotak masuk.');
+        }
+      } catch {
+        if (active) setErrorMsg('Gagal terhubung ke server saat memuat notifikasi.');
+      } finally {
+        if (active) setIsLoading(false);
+      }
+    };
+    fetchNotifData();
+    return () => {
+      active = false;
+    };
   }, [isOpen]);
 
   const handleMarkAllAsRead = () => {
-    const updatedNotifs = notifications.map(notif => ({
-      ...notif,
-      unread: false,
-      isDimmed: true,
-      isRedText: false
-    }));
-    setNotifications(updatedNotifs);
+    setNotifications((prev) =>
+      prev.map((notif) => ({
+        ...notif,
+        unread: false,
+        isDimmed: true,
+        isRedText: false,
+      }))
+    );
   };
 
   if (!isOpen) return null;
 
   return (
-    // LAYER BACKGROUND GELAP
-    <div 
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm px-4"
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="notif-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0E0D0C]/85 px-4"
       onClick={onClose}
     >
-      {/* KOTAK MODAL UTAMA */}
-      <div 
-        className="relative w-full max-w-2xl bg-[#0F1423] border border-gray-700 rounded-2xl overflow-hidden shadow-[0_0_50px_rgba(0,0,0,0.5)] animate-in fade-in zoom-in duration-200 flex flex-col min-h-[400px]"
+      <div
+        className="w-full max-w-xl bg-[#171614] border border-[#2A2723] flex flex-col max-h-[82dvh]"
         onClick={(e) => e.stopPropagation()}
       >
-        
-        {/* HEADER MODAL */}
-        <div className="flex items-center justify-between p-6 border-b border-gray-800 relative shrink-0">
-          <button 
-            onClick={onClose} 
-            className="text-gray-400 hover:text-white transition-colors"
-          >
-            <X size={28} />
-          </button>
-          
-          <h2 className="text-xl md:text-2xl font-pixel text-white tracking-wider absolute left-1/2 -translate-x-1/2 mt-2">
+        <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-[#2A2723]">
+          <h2 id="notif-modal-title" className="font-display text-lg font-bold text-[#F2F2F0]">
             Kotak masuk
           </h2>
-          
-          <button 
-            onClick={handleMarkAllAsRead}
-            disabled={notifications.length === 0 || isLoading}
-            className="text-[10px] md:text-xs font-bold text-[#000010] bg-[#F59E0B] hover:bg-[#D97706] px-3 md:px-4 py-2 rounded-lg transition-transform hover:scale-105 shadow-md active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            Tandai telah dibaca
-          </button>
+
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={handleMarkAllAsRead}
+              disabled={notifications.length === 0 || isLoading}
+              className="px-3 py-1.5 text-xs font-semibold bg-[#23211E] hover:bg-[#2F2C28] text-[#F2F2F0] disabled:opacity-40 transition-colors cursor-pointer"
+            >
+              Tandai sudah dibaca
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Tutup notifikasi"
+              className="p-1.5 text-[#A6A096] hover:text-[#F2F2F0] transition-colors cursor-pointer"
+            >
+              <X size={20} />
+            </button>
+          </div>
         </div>
 
-        {/* DAFTAR NOTIFIKASI / LOADING / EMPTY STATE */}
-        <div className="flex flex-col flex-1 overflow-y-auto scrollbar-thin scrollbar-thumb-[#F59E0B] scrollbar-track-transparent">
-          
-          {/* 1. STATE LOADING (PAS LAGI NARIK DATA) */}
+        <div className="flex-1 overflow-y-auto">
           {isLoading ? (
-            <div className="flex flex-col items-center justify-center h-full py-20">
-              <div className="w-12 h-12 border-4 border-[#F59E0B] border-t-transparent rounded-full animate-spin mb-4 shadow-[0_0_15px_rgba(245,158,11,0.5)]"></div>
-              <p className="text-[#F59E0B] font-pixel text-sm animate-pulse tracking-widest">Menyadap data...</p>
+            <div className="py-16 text-center text-sm text-[#A6A096]">Memuat aktivitas terbaru...</div>
+          ) : errorMsg ? (
+            <div role="alert" className="m-6 p-4 bg-[#2B1717] text-[#FCA5A5] text-sm">
+              {errorMsg}
             </div>
-          ) : 
-          
-          /* 2. EMPTY STATE (PAS DATANYA KOSONG) */
-          notifications.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-full py-16 px-6 text-center animate-in fade-in duration-500">
-              <div className="w-24 h-24 bg-[#11131A] rounded-full flex items-center justify-center mb-6 border-2 border-dashed border-gray-700 shadow-inner">
-                <span className="text-5xl grayscale opacity-40 drop-shadow-md">📭</span>
-              </div>
-              <h3 className="text-white font-bold text-xl mb-3 tracking-wide">Kotak Masuk Sepi!</h3>
-              <p className="text-gray-500 text-sm max-w-sm leading-relaxed">
-                Belum ada kabar dari para Bos UMKM nih. Sambil nunggu, mending lu ambil misi baru atau lanjut tidur Kapten!
+          ) : notifications.length === 0 ? (
+            <div className="py-16 px-6 text-center flex flex-col items-center">
+              <Inbox size={28} className="text-[#A6A096] mb-3" />
+              <p className="text-sm font-semibold text-[#F2F2F0]">Belum ada notifikasi baru</p>
+              <p className="mt-1 text-xs text-[#A6A096] max-w-xs">
+                Pembaruan status misi, revisi, dan persetujuan XP akan muncul di sini.
               </p>
             </div>
-          ) : 
-          
-          /* 3. STATE ADA ISINYA (MAPPING DATA SEPERTI BIASA) */
-          (
-            <div className="pb-4">
+          ) : (
+            <ul className="divide-y divide-[#2A2723]">
               {notifications.map((notif) => (
-                <div 
-                  key={notif.id} 
-                  className={`flex items-start gap-4 p-5 md:px-8 border-b border-gray-800/50 hover:bg-[#1A1F30] transition-colors cursor-pointer ${notif.unread ? 'bg-[#141A29]' : ''}`}
+                <li
+                  key={notif.id}
+                  className={`flex items-start gap-3.5 px-6 py-4 transition-colors ${
+                    notif.unread ? 'bg-[#23211E]/55' : ''
+                  }`}
                 >
-                  
-                  {/* ICON */}
-                  <div className="text-2xl drop-shadow-md shrink-0 mt-0.5">
-                    {notif.type === 'success' && '⭐'}
-                    {notif.type === 'warning' && '⚠️'}
-                    {notif.type === 'quest' && '⚔️'}
-                  </div>
+                  <span className="mt-0.5 shrink-0">
+                    {notif.type === 'success' ? (
+                      <CheckCircle2 size={18} className="text-[#E8A317]" />
+                    ) : notif.type === 'warning' ? (
+                      <AlertCircle size={18} className="text-[#FCA5A5]" />
+                    ) : (
+                      <Briefcase size={18} className="text-[#D6CFC2]" />
+                    )}
+                  </span>
 
-                  {/* TEKS KONTEN */}
-                  <div className="flex-1 flex flex-col justify-center">
-                    <p className={`text-sm md:text-base font-medium leading-relaxed transition-colors duration-300
-                      ${notif.isRedText ? 'text-red-400' : ''}
-                      ${notif.isDimmed ? 'text-gray-500' : 'text-gray-200'}
-                    `}>
-                      {notif.text} {notif.highlight && <span className="text-[#F59E0B] font-bold">{notif.highlight}</span>}
+                  <div className="flex-1 min-w-0">
+                    <p
+                      className={`text-sm leading-relaxed ${
+                        notif.isRedText
+                          ? 'text-[#FCA5A5]'
+                          : notif.isDimmed
+                          ? 'text-[#A6A096]'
+                          : 'text-[#F2F2F0]'
+                      }`}
+                    >
+                      {notif.text}{' '}
+                      {notif.highlight && (
+                        <span className="font-semibold text-[#E8A317]">{notif.highlight}</span>
+                      )}
                     </p>
+                    {notif.time && (
+                      <p className="mt-1 text-xs text-[#A6A096] tabular-nums">{notif.time}</p>
+                    )}
                   </div>
-
-                  {/* WAKTU & TITIK MERAH (UNREAD) */}
-                  <div className="flex items-center gap-3 shrink-0 ml-2 md:ml-4 mt-1">
-                    <span className="text-[10px] md:text-xs text-gray-500 font-medium whitespace-nowrap">
-                      {notif.time}
-                    </span>
-                    
-                    <div className={`w-2.5 h-2.5 rounded-full transition-all duration-300 ${notif.unread ? 'bg-red-600 shadow-[0_0_8px_rgba(220,38,38,0.8)] opacity-100' : 'bg-transparent opacity-0'}`}></div>
-                  </div>
-
-                </div>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
-
         </div>
       </div>
     </div>

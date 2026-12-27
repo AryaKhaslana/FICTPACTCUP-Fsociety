@@ -1,46 +1,68 @@
-import { NextResponse } from "next/server";
-import prisma from "../../../../lib/prisma"; // Sesuaiin path prisma lu
-import { cookies } from "next/headers";
-import jwt from "jsonwebtoken";
+import prisma from '@/lib/prisma';
+import { apiOk, apiError, requireAuth, parsePositiveInt } from '@/lib/api';
+import { getDemoStore, isDbUnreachable } from '@/lib/demoStore';
 
 export async function POST(req: Request) {
-    try {
-        const body = await req.json();
-        const { submissionId, rejectMessage } = body;
+  const { session, error } = await requireAuth(req, ['UMKM', 'ADMIN']);
+  if (error) return error;
 
-        // 1. Bongkar brankas UMKM yang nge-Revisi
-        const cookieStore = await cookies();
-        const token = cookieStore.get('fictpact_token')?.value;
-        const decoded = jwt.verify(token, process.env.JWT_SECRET as string) as any;
-        const currentUserId = decoded.id; // ID Boss UMKM
+  const currentUserId = Number(session.id);
+  const body = await req.json().catch(() => null);
+  const submissionId = parsePositiveInt(body?.submissionId);
 
-        // 2. JALAN NINJA RELATIONAL DEWA: Nge-Revisi & Catet Alasannya!
-        const result = await prisma.$transaction(async (tx) => {
-            // A. Ambil data submission + detail quest-nya
-            const submission = await tx.submission.findUnique({
-                where: { id: parseInt(submissionId) },
-                include: { quest: true }
-            });
+  if (!submissionId) {
+    return apiError('ID pengumpulan tidak valid.', 400, 'INVALID_SUBMISSION_ID');
+  }
 
-            if (!submission || submission.quest.creatorId !== currentUserId) {
-                throw new Error("Lu bukan Boss yang bikin misi ini woy!");
-            }
+  const note =
+    typeof body?.rejectMessage === 'string' && body.rejectMessage.trim()
+      ? body.rejectMessage.trim().slice(0, 1000)
+      : 'Mohon sesuaikan kembali dengan catatan brief misi.';
 
-            // B. UPDATE STATUS: Submission jadi REJECTED & Quest balik ke MEDAN PERANG
-            // (Asumsi di schema Prisma, Submission lu ada field rejectMessage)
-            await tx.submission.update({ 
-                where: { id: submission.id }, 
-                data: { status: 'REJECTED' } // (RE rejected gausah fileUrl=null biar pahlawan liat kesalahannya)
-                // data: { status: 'REJECTED', rejectMessage: rejectMessage } // Uncomment kalo schema lu udah ada rejectMessage
-            });
-            await tx.quest.update({ where: { id: submission.questId }, data: { status: 'IN_PROGRESS' } });
+  try {
+    const outcome = await prisma.$transaction(async (tx) => {
+      const submission = await tx.submission.findUnique({
+        where: { id: submissionId },
+        include: { quest: true },
+      });
 
-            return submission;
-        });
+      if (!submission) return { kind: 'NOT_FOUND' as const };
+      if (submission.quest.creatorId !== currentUserId) return { kind: 'FORBIDDEN' as const };
+      if (submission.status === 'APPROVED') return { kind: 'ALREADY_APPROVED' as const };
 
-        return NextResponse.json({ success: true, message: "Misi di-Revisi dan balik ke Medan Perang!", data: result });
-    } catch(error: any) {
-        console.error("Gagal nge-revisi misi broskie:", error);
-        return NextResponse.json({ success: false, message: error.message || "server meledak" });
+      const updated = await tx.submission.update({
+        where: { id: submission.id },
+        data: { status: 'REJECTED', umkmReview: note },
+      });
+
+      await tx.quest.update({
+        where: { id: submission.questId },
+        data: { status: 'IN_PROGRESS' },
+      });
+
+      return { kind: 'OK' as const, updated };
+    });
+
+    if (outcome.kind === 'NOT_FOUND') return apiError('Data pengumpulan tidak ditemukan.', 404, 'SUBMISSION_NOT_FOUND');
+    if (outcome.kind === 'FORBIDDEN') return apiError('Hanya UMKM pembuat misi yang dapat meminta revisi.', 403, 'FORBIDDEN');
+    if (outcome.kind === 'ALREADY_APPROVED') return apiError('Misi yang sudah disetujui tidak dapat diminta revisi.', 409, 'ALREADY_APPROVED');
+
+    return apiOk(outcome.updated, 'Catatan revisi terkirim ke siswa.');
+  } catch (err) {
+    if (isDbUnreachable(err)) {
+      const store = getDemoStore();
+      const sub = store.submissions.find((s) => s.id === submissionId);
+      if (!sub) return apiError('Data pengumpulan tidak ditemukan.', 404, 'SUBMISSION_NOT_FOUND');
+      const quest = store.quests.find((q) => q.id === sub.questId);
+      if (!quest || quest.creatorId !== currentUserId) return apiError('Hanya UMKM pembuat misi yang dapat meminta revisi.', 403, 'FORBIDDEN');
+      if (sub.status === 'APPROVED') return apiError('Misi yang sudah disetujui tidak dapat diminta revisi.', 409, 'ALREADY_APPROVED');
+      sub.status = 'REJECTED';
+      sub.umkmReview = note;
+      sub.updatedAt = new Date();
+      quest.status = 'IN_PROGRESS';
+      return apiOk(sub, 'Catatan revisi terkirim ke siswa.');
     }
+    console.error('Error rejecting submission:', err);
+    return apiError('Gagal memproses permintaan revisi.', 500, 'REJECT_ERROR');
+  }
 }

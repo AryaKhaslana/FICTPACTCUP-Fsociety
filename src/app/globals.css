@@ -1,44 +1,148 @@
 @import "tailwindcss";
 
-/* 🔥 1. MANTRA SAKTI TAILWIND V4 BUAT DARK MODE CLASS 🔥 */
 @custom-variant dark (&:is(.dark *));
 
-html {
-  scroll-behavior: smooth;
+:root {
+  --xp-bg: #0E0D0C;
+  --xp-surface: #171614;
+  --xp-raised: #23211E;
+  --xp-rule: #2A2723;
+  --xp-ink: #F2F2F0;
+  --xp-muted: #A6A096;
+  --xp-amber: #E8A317;
+  --xp-amber-ink: #0E0D0C;
+  --xp-field-sage: #212B23;
+  --xp-field-slate: #1E242B;
+  --xp-field-clay: #2B211B;
+  --xp-ok: #34D399;
+  --xp-danger: #F87171;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-poppins: var(--font-poppins);
-  --font-pixel: var(--font-pixel);
-  --font-pixellari: 'Pixellari', sans-serif;
+  --font-display: var(--font-display), system-ui, sans-serif;
+  --font-body: var(--font-body), system-ui, sans-serif;
 }
 
-@font-face {
-  font-family: 'Pixellari';
-  src: url('/font/pixellari.ttf') format('truetype'); 
-  font-weight: normal;
-  font-style: normal;
+html {
+  scroll-behavior: smooth;
+  background-color: var(--xp-bg);
+  color: var(--xp-ink);
 }
 
-.font-pixellari {
-  font-family: 'Pixellari', sans-serif !important;
-}
-
-.poppins {
-  font-family: var(--font-poppins), cursive !important;
-}
-
-.font-pixel {
-  font-family: var(--font-pixel), cursive !important;
-}
-
-/* 🔥 2. BAGIAN @media (prefers-color-scheme) UDAH BANG SEPUH BUANG KE TONG SAMPAH! 🔥 */
-
-/* 🔥 3. BODY DIBERSIHIN BIAR NURUT SAMA CLASS DI LAYOUT.JS 🔥 */
 body {
-  font-family: Arial, Helvetica, sans-serif;  
+  font-family: var(--font-body), system-ui, -apple-system, sans-serif;
+  background-color: var(--xp-bg);
+  color: var(--xp-ink);
+  overflow-x: hidden;
+}
+
+h1, h2, h3, .font-display {
+  font-family: var(--font-display), system-ui, sans-serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Signature XPACT motif: 45-degree chamfered mission plate cut */
+.xp-chamfer {
+  clip-path: polygon(
+    0 0,
+    calc(100% - 12px) 0,
+    100% 12px,
+    100% 100%,
+    12px 100%,
+    0 calc(100% - 12px)
+  );
+}
+
+.xp-chamfer-lg {
+  clip-path: polygon(
+    0 0,
+    calc(100% - 28px) 0,
+    100% 28px,
+    100% 100%,
+    28px 100%,
+    0 calc(100% - 28px)
+  );
+}
+
+.xp-chamfer-top {
+  clip-path: polygon(
+    28px 0,
+    calc(100% - 28px) 0,
+    100% 28px,
+    100% 100%,
+    0 100%,
+    0 28px
+  );
+}
+
+/* Signature motion: Shutter image reveal + staggered section entrance */
+@keyframes xpShutterReveal {
+  0% {
+    clip-path: inset(0 100% 0 0);
+  }
+  100% {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes xpShutterImageSettle {
+  0% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.xp-shutter-frame {
+  animation: xpShutterReveal 1.05s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.xp-shutter-img {
+  animation: xpShutterImageSettle 1.15s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Scroll reveal helper */
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(22px);
+  transition:
+    opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+
+[data-reveal="visible"] {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Accessible focus indicator across all controls */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--xp-amber);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .xp-shutter-frame,
+  .xp-shutter-img {
+    animation: none;
+    clip-path: none;
+    transform: none;
+  }
+  [data-reveal] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
 }

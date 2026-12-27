@@ -1,0 +1,326 @@
+import prisma from '@/lib/prisma';
+import {
+  getDemoStore,
+  isDbUnreachable,
+  demoHydrateQuest,
+  demoHydrateSubmission,
+  demoGetUserWithProgress,
+  demoGetLeaderboard,
+} from '@/lib/demoStore';
+
+export async function getUserSafe(userId) {
+  if (!userId) return null;
+  try {
+    return await prisma.user.findUnique({
+      where: { id: Number(userId) },
+      select: {
+        id: true,
+        username: true,
+        email: true,
+        role: true,
+        bio: true,
+        avatarUrl: true,
+        coverUrl: true,
+        kategoriBisnis: true,
+        lokasi: true,
+      },
+    });
+  } catch (err) {
+    if (!isDbUnreachable(err)) throw err;
+    const u = getDemoStore().users.find((item) => item.id === Number(userId));
+    return u ? { ...u } : null;
+  }
+}
+
+export async function getStudentDashboardData(userId) {
+  try {
+    const userData = await prisma.user.findUnique({
+      where: { id: Number(userId) },
+      include: {
+        studentProgress: { include: { skill: true } },
+      },
+    });
+    if (!userData) return null;
+
+    const [openQuests, activeSubmissions, approvedSubmissions] = await Promise.all([
+      prisma.quest.findMany({
+        where: { status: 'OPEN' },
+        take: 12,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          creator: { select: { id: true, username: true, avatarUrl: true, lokasi: true } },
+          category: true,
+        },
+      }),
+      prisma.submission.findMany({
+        where: {
+          studentId: Number(userId),
+          status: { in: ['PENDING', 'REJECTED'] },
+        },
+        include: {
+          quest: {
+            include: {
+              creator: { select: { id: true, username: true, avatarUrl: true } },
+              category: true,
+            },
+          },
+        },
+        orderBy: { updatedAt: 'desc' },
+      }),
+      prisma.submission.findMany({
+        where: {
+          studentId: Number(userId),
+          status: 'APPROVED',
+        },
+        include: {
+          quest: {
+            include: {
+              creator: { select: { username: true } },
+              category: true,
+            },
+          },
+        },
+        orderBy: { updatedAt: 'desc' },
+        take: 10,
+      }),
+    ]);
+
+    return {
+      userData,
+      openQuests,
+      activeSubmissions,
+      approvedSubmissions,
+      isDemoFallback: false,
+    };
+  } catch (err) {
+    if (!isDbUnreachable(err)) throw err;
+    const store = getDemoStore();
+    const userData = demoGetUserWithProgress(userId);
+    if (!userData) return null;
+
+    const openQuests = store.quests
+      .filter((q) => q.status === 'OPEN')
+      .map(demoHydrateQuest)
+      .sort((a, b) => b.id - a.id);
+
+    const activeSubmissions = store.submissions
+      .filter((s) => s.studentId === Number(userId) && (s.status === 'PENDING' || s.status === 'REJECTED'))
+      .map(demoHydrateSubmission)
+      .sort((a, b) => b.id - a.id);
+
+    const approvedSubmissions = store.submissions
+      .filter((s) => s.studentId === Number(userId) && s.status === 'APPROVED')
+      .map(demoHydrateSubmission)
+      .sort((a, b) => b.id - a.id);
+
+    return {
+      userData,
+      openQuests,
+      activeSubmissions,
+      approvedSubmissions,
+      isDemoFallback: true,
+    };
+  }
+}
+
+export async function getUmkmDashboardData(userId) {
+  try {
+    const userData = await prisma.user.findUnique({
+      where: { id: Number(userId) },
+    });
+    if (!userData) return null;
+
+    const [submissions, quests, topStudentsRaw] = await Promise.all([
+      prisma.submission.findMany({
+        where: { quest: { creatorId: Number(userId) } },
+        include: {
+          quest: { include: { category: true } },
+          student: { select: { id: true, username: true, avatarUrl: true, bio: true } },
+        },
+        orderBy: { updatedAt: 'desc' },
+      }),
+      prisma.quest.findMany({
+        where: { creatorId: Number(userId) },
+        include: {
+          category: true,
+          submissions: {
+            include: {
+              student: { select: { id: true, username: true, avatarUrl: true } },
+            },
+          },
+        },
+        orderBy: { id: 'desc' },
+      }),
+      prisma.user.findMany({
+        where: { role: 'STUDENT' },
+        select: {
+          id: true,
+          username: true,
+          bio: true,
+          avatarUrl: true,
+          studentProgress: { select: { currentXp: true } },
+          submissions: { where: { status: 'APPROVED' }, select: { id: true } },
+        },
+      }),
+    ]);
+
+    const topStudents = topStudentsRaw
+      .map((s) => ({
+        id: s.id,
+        name: s.username,
+        role: s.bio || 'Siswa SMK',
+        avatarUrl: s.avatarUrl,
+        xp: s.studentProgress.reduce((sum, p) => sum + (p.currentXp || 0), 0),
+        totalMisi: s.submissions.length,
+      }))
+      .sort((a, b) => b.xp - a.xp || b.totalMisi - a.totalMisi)
+      .slice(0, 6);
+
+    return { userData, submissions, quests, topStudents, isDemoFallback: false };
+  } catch (err) {
+    if (!isDbUnreachable(err)) throw err;
+    const store = getDemoStore();
+    const userData = store.users.find((u) => u.id === Number(userId));
+    if (!userData) return null;
+
+    const quests = store.quests
+      .filter((q) => q.creatorId === Number(userId))
+      .map(demoHydrateQuest)
+      .sort((a, b) => b.id - a.id);
+
+    const questIds = new Set(quests.map((q) => q.id));
+    const submissions = store.submissions
+      .filter((s) => questIds.has(s.questId))
+      .map(demoHydrateSubmission)
+      .sort((a, b) => b.id - a.id);
+
+    const topStudents = demoGetLeaderboard('all')
+      .slice(0, 6)
+      .map((s) => ({
+        id: s.id,
+        name: s.name,
+        role: s.role,
+        avatarUrl: s.avatarUrl,
+        xp: s.totalXp,
+        totalMisi: s.questsDone,
+      }));
+
+    return { userData, submissions, quests, topStudents, isDemoFallback: true };
+  }
+}
+
+export async function getOpenQuestsSafe(limit = 24) {
+  try {
+    return await prisma.quest.findMany({
+      where: { status: 'OPEN' },
+      take: limit,
+      orderBy: { id: 'desc' },
+      include: {
+        creator: { select: { id: true, username: true, avatarUrl: true, lokasi: true, kategoriBisnis: true } },
+        category: true,
+      },
+    });
+  } catch (err) {
+    if (!isDbUnreachable(err)) throw err;
+    return getDemoStore()
+      .quests.filter((q) => q.status === 'OPEN')
+      .map(demoHydrateQuest)
+      .sort((a, b) => b.id - a.id)
+      .slice(0, limit);
+  }
+}
+
+export async function getQuestDetailSafe(questId) {
+  try {
+    return await prisma.quest.findUnique({
+      where: { id: Number(questId) },
+      include: {
+        creator: { select: { id: true, username: true, avatarUrl: true, lokasi: true, kategoriBisnis: true, bio: true } },
+        category: true,
+        submissions: {
+          include: {
+            student: { select: { id: true, username: true, avatarUrl: true } },
+          },
+        },
+      },
+    });
+  } catch (err) {
+    if (!isDbUnreachable(err)) throw err;
+    const found = getDemoStore().quests.find((q) => q.id === Number(questId));
+    return found ? demoHydrateQuest(found) : null;
+  }
+}
+
+export async function getLeaderboardSafe(period = 'all') {
+  try {
+    const now = Date.now();
+    let cutoff = null;
+    if (period === 'week') cutoff = new Date(now - 7 * 24 * 60 * 60 * 1000);
+    else if (period === 'month') cutoff = new Date(now - 30 * 24 * 60 * 60 * 1000);
+
+    const students = await prisma.user.findMany({
+      where: { role: 'STUDENT' },
+      select: {
+        id: true,
+        username: true,
+        bio: true,
+        avatarUrl: true,
+        studentProgress: { select: { currentXp: true } },
+        submissions: {
+          where: {
+            status: 'APPROVED',
+            ...(cutoff ? { updatedAt: { gte: cutoff } } : {}),
+          },
+          select: { id: true, quest: { select: { rewardXp: true } } },
+        },
+      },
+    });
+
+    return students
+      .map((user) => {
+        const allTimeXp = user.studentProgress.reduce((sum, p) => sum + (p.currentXp || 0), 0);
+        const periodXp = user.submissions.reduce((sum, s) => sum + (s.quest?.rewardXp || 0), 0);
+        const xp = cutoff ? periodXp : allTimeXp;
+        return {
+          id: user.id,
+          name: user.username || 'Siswa SMK',
+          role: user.bio || 'Siswa SMK',
+          questsDone: user.submissions.length,
+          xp,
+          totalXp: xp,
+          level: Math.floor(allTimeXp / 1000) + 1,
+          avatarUrl: user.avatarUrl,
+        };
+      })
+      .sort((a, b) => b.xp - a.xp || b.questsDone - a.questsDone)
+      .slice(0, 20);
+  } catch (err) {
+    if (!isDbUnreachable(err)) throw err;
+    return demoGetLeaderboard(period);
+  }
+}
+
+export async function getSubmissionByQuestForStudentSafe(questId, studentId) {
+  try {
+    return await prisma.submission.findFirst({
+      where: {
+        questId: Number(questId),
+        studentId: Number(studentId),
+      },
+      include: {
+        quest: {
+          include: {
+            creator: { select: { id: true, username: true, avatarUrl: true } },
+            category: true,
+          },
+        },
+      },
+    });
+  } catch (err) {
+    if (!isDbUnreachable(err)) throw err;
+    const found = getDemoStore().submissions.find(
+      (s) => s.questId === Number(questId) && s.studentId === Number(studentId)
+    );
+    return found ? demoHydrateSubmission(found) : null;
+  }
+}

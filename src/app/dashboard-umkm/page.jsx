@@ -1,110 +1,142 @@
 export const dynamic = 'force-dynamic';
 
 import React from 'react';
-// 👇 1. Import Prisma & Alat Bongkar Brankas JWT 👇
-import prisma from '../../lib/prisma';
-import { cookies } from 'next/headers';
-import jwt from 'jsonwebtoken';
-import { redirect } from 'next/navigation'; // 🔥 WAJIB IMPORT INI BUAT NENDANG USER!
+import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { getSessionUser } from '@/lib/auth';
+import { getUmkmDashboardData } from '@/lib/dataService';
+import NavbarUMKM from '../components/NavbarUMKM/NavbarUMKM';
+import PantauQuestList from './PantauQuestList';
+import TopKontributorDashboard from './TopKontributorDashboard';
 
-// Import komponen-komponen UMKM lu
-import UmkmProfile from "./UmkmProfile";
-import UmkmMenu from "./UmkmMenu";
-import PantauQuestList from "./PantauQuestList";
-import NavbarUMKM from "../components/NavbarUMKM/NavbarUMKM"; 
-import TopKontributorDashboard from './TopKontributorDashboard.jsx';
+export const metadata = {
+  title: 'Dashboard UMKM | XPACT',
+};
 
 export default async function UmkmDashboardPage() {
-  
-  // 👇 2. Ambil token JWT dari Cookie
-  const cookieStore = await cookies();
-  const token = cookieStore.get('fictpact_token')?.value; 
-
-  // 🔥 3. SATPAM LAPIS 1: GAK PUNYA TOKEN = TENDANG KE LOGIN!
-  if (!token) {
+  const session = await getSessionUser();
+  if (!session || !session.id) {
     redirect('/login');
   }
 
-  let currentUserId = null;
-
-  // 👇 4. Ekstrak ID User dari dalem Token
-  try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    currentUserId = decoded.id; 
-  } catch (error) {
-    // 🔥 SATPAM LAPIS 2: TOKEN EXPIRED / PALSU = TENDANG KE LOGIN!
-    console.error("Token bodong atau expired nih broskie!", error);
+  const data = await getUmkmDashboardData(session.id);
+  if (!data || !data.userData) {
     redirect('/login');
   }
 
-  // 👇 5. Panggil Prisma pakai ID ASLI
-  const userData = await prisma.user.findUnique({
-    where: { 
-      id: currentUserId,
-    }
-  });
-
-  // 🔥 6. SATPAM LAPIS 3 (PALING KRITIS): CEK ROLE-NYA! 🔥
-  // Kalau usernya gak ada ATAU rolenya STUDENT, tendang ke Dashboard Siswa!
-  if (!userData || userData.role === 'STUDENT' || userData.role === 'SISWA') {
-    console.log("Wah ada siswa nyasar nih bos!");
-    redirect('/dashboard-siswa'); // Sesuaikan sama path dashboard siswa lu ya!
+  if (data.userData.role === 'STUDENT' || data.userData.role === 'SISWA') {
+    redirect('/dashboard-siswa');
   }
 
-  // =========================================================================
-  // KALAU DIA LOLOS SAMPAI SINI, BERARTI DIA BENERAN UMKM! AMAN BROS! 🛡️
-  // =========================================================================
-
-  const pantauSubmissions = await prisma.submission.findMany({
-    where: {
-      quest: {
-        creatorId: currentUserId
-      }
-    },
-    include: {
-      quest: true,     
-      student: true    
-    },
-    orderBy: { id: 'desc' }
-  });
-
-  // 👇 Minor Fix dari Bang Sepuh: Query ini tadinya nyari id quest = id user, salah kaprah!
-  // Harusnya nyari quest yang dibikin sama user ini (sesuaikan creatorId/authorId lu)
-  const umkmQuests = await prisma.quest.findMany({
-    where: {
-      creatorId: currentUserId // 🔥 Ganti ke creatorId atau umkmId sesuai schema.prisma lu!
-    },
-    orderBy: { id: 'desc' }
-  });
-
-  const namaUmkm = userData.username || "Bos UMKM";
+  const { userData, submissions, quests, topStudents } = data;
+  const namaUmkm = userData.username || 'Mitra UMKM';
   const avatarUmkm = userData.avatarUrl || null;
 
+  const readyReviewCount = submissions.filter(
+    (s) => s.status === 'PENDING' && s.fileUrl && s.fileUrl.trim() !== ''
+  ).length;
+  const openCount = quests.filter((q) => q.status === 'OPEN').length;
+  const inProgressCount = quests.filter((q) => q.status === 'IN_PROGRESS').length;
+  const completedCount = quests.filter((q) => q.status === 'COMPLETED').length;
+
   return (
-    <main className="min-h-screen bg-[#040414] text-white">
-      
-      {/* 👇 5. SAKLAR 1: Oper nama & avatar ke Navbar 👇 */}
+    <div className="min-h-screen bg-[#0E0D0C] text-[#F2F2F0] pb-20">
       <NavbarUMKM userName={namaUmkm} userAvatar={avatarUmkm} />
 
-      <div className="max-w-6xl mx-auto px-4 md:px-0 mt-10">
-          <div className="grid gap-6 md:grid-cols-[320px_minmax(0,1fr)]">
-            
-            <div className="flex flex-col gap-6">
-              {/* 👇 6. SAKLAR 2: Oper seluruh data userData ke Profil 👇 */}
-              <UmkmProfile user={userData} />
-              <UmkmMenu />
-            </div>
-
-           <div className="flex flex-col gap-6">
-              {/* Atas: Pantau Quest */}
-              <PantauQuestList submissions={pantauSubmissions}/>
-
-              {/* Bawah: Pahlawan Berjasa */}
-              <TopKontributorDashboard />
-            </div>
-            
+      <main className="mx-auto max-w-[1200px] px-4 sm:px-6 pt-8">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#F2F2F0]">
+              {namaUmkm}
+            </h1>
+            <p className="mt-1 text-sm text-[#A6A096]">
+              {readyReviewCount > 0
+                ? `${readyReviewCount} karya siswa sudah dikirim dan siap Anda tinjau sekarang.`
+                : 'Semua kiriman telah ditinjau. Anda dapat membuat misi baru kapan saja.'}
+            </p>
           </div>
-      </div>
-    </main>
+          <Link
+            href="/dashboard-umkm/quest"
+            className="xp-chamfer bg-[#F2F2F0] text-[#0E0D0C] hover:bg-[#E8A317] px-5 py-2.5 text-sm font-bold transition-colors shrink-0 w-max"
+          >
+            Kelola & Buat Misi
+          </Link>
+        </div>
+
+        {/* True-Black-Flat KPI Strip */}
+        <section
+          aria-label="Ringkasan misi UMKM"
+          className="mt-6 bg-[#171614] grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#2A2723]"
+        >
+          <div className="p-5">
+            <p className="text-xs text-[#A6A096]">Siap Dinilai</p>
+            <p className="mt-1.5 font-display text-2xl sm:text-3xl font-semibold text-[#E8A317] tabular-nums">
+              {readyReviewCount}
+            </p>
+            <p className="mt-1 text-xs text-[#A6A096]">Menunggu persetujuan Anda</p>
+          </div>
+          <div className="p-5">
+            <p className="text-xs text-[#A6A096]">Misi Terbuka</p>
+            <p className="mt-1.5 font-display text-2xl sm:text-3xl font-semibold text-[#F2F2F0] tabular-nums">
+              {openCount}
+            </p>
+            <p className="mt-1 text-xs text-[#A6A096]">Tampil di papan siswa</p>
+          </div>
+          <div className="p-5">
+            <p className="text-xs text-[#A6A096]">Sedang Dikerjakan</p>
+            <p className="mt-1.5 font-display text-2xl sm:text-3xl font-semibold text-[#F2F2F0] tabular-nums">
+              {inProgressCount}
+            </p>
+            <p className="mt-1 text-xs text-[#A6A096]">Diambil oleh siswa</p>
+          </div>
+          <div className="p-5">
+            <p className="text-xs text-[#A6A096]">Misi Selesai</p>
+            <p className="mt-1.5 font-display text-2xl sm:text-3xl font-semibold text-[#F2F2F0] tabular-nums">
+              {completedCount}
+            </p>
+            <p className="mt-1 text-xs text-[#A6A096]">Disetujui dan selesai</p>
+          </div>
+        </section>
+
+        {/* Main 1fr + 360px Rail */}
+        <div className="mt-6 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-6 items-start">
+          <div className="flex flex-col gap-8 min-w-0">
+            <PantauQuestList submissions={submissions} />
+            <TopKontributorDashboard students={topStudents} />
+          </div>
+
+          <aside className="flex flex-col gap-6">
+            <div>
+              <h2 className="text-sm font-semibold text-[#F2F2F0] mb-2">Profil Usaha</h2>
+              <div className="bg-[#171614] p-5 flex flex-col gap-4">
+                <div>
+                  <p className="text-base font-bold text-[#F2F2F0]">{namaUmkm}</p>
+                  <p className="text-xs text-[#A6A096] mt-0.5">
+                    {userData.kategoriBisnis || 'UMKM Lokal'} · {userData.lokasi || 'Indonesia'}
+                  </p>
+                </div>
+                <p className="text-sm text-[#D6CFC2] leading-relaxed">
+                  {userData.bio || 'Lengkapi profil usaha agar siswa memahami karakter bisnis Anda.'}
+                </p>
+                <div className="flex flex-col gap-2 pt-2 border-t border-[#2A2723]">
+                  <Link
+                    href="/dashboard-umkm/profile-umkm"
+                    className="py-2.5 text-center text-xs font-semibold bg-[#23211E] hover:bg-[#322F2A] text-[#F2F2F0]"
+                  >
+                    Lihat Profil Usaha
+                  </Link>
+                  <Link
+                    href="/dashboard-umkm/eksplor-siswa"
+                    className="py-2.5 text-center text-xs font-semibold text-[#A6A096] hover:text-[#F2F2F0]"
+                  >
+                    Cari Talenta Siswa SMK
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </main>
+    </div>
   );
 }

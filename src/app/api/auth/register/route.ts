@@ -1,72 +1,108 @@
-import { NextResponse } from "next/server";
-import { PrismaClient } from "@prisma/client";
 import bcrypt from 'bcryptjs';
-
-const prisma = new PrismaClient();
+import prisma from '@/lib/prisma';
+import { signToken, setSessionCookie } from '@/lib/auth';
+import { apiOk, apiError, isValidEmail, normalizeRole } from '@/lib/api';
 
 export async function POST(request: Request) {
-    try {
-        const body = await request.json();
-        const { email, password, role, nama, namaBisnis, kategoriBisnis, lokasi } = body;
-
-        // 🔥 1. AMANIN ROLE DULU (Ubah ke huruf besar semua biar gampang dicek)
-        const incomingRole = role ? role.toUpperCase() : '';
-
-        // 🔥 2. LOGIC SATPAM YANG BENER
-        let finalRole: 'STUDENT' | 'UMKM' = 'STUDENT';
-        
-        if (incomingRole === 'UMKM') {
-            finalRole = 'UMKM';
-        } else if (incomingRole === 'STUDENT' || incomingRole === 'SISWA') {
-            finalRole = 'STUDENT';
-        } else {
-            // Kalau ada yang iseng nembak API pake role ngawur
-            return NextResponse.json({ success: false, message: "Role apaan nih bos? Ga valid!"}, { status: 400 });
-        }
-
-        // 🔥 3. NENTUIN USERNAME BERDASARKAN ROLE
-        const finalUsername = finalRole === 'UMKM' ? namaBisnis : nama;
-
-        if (!finalUsername || !email || !password) {
-            return NextResponse.json({ success: false, message: "data lu kurang lengkap bos"}, { status: 400 });
-        }
-
-        const existingUser = await prisma.user.findUnique({
-            where: { email: email }
-        });
-
-        if (existingUser) {
-            return NextResponse.json({ success: false, message: "email udah kepake, pakai email yang lain"}, { status: 400 });
-        }
-
-        const hashedPassword = await bcrypt.hash(password, 10);
-
-        const newUser = await prisma.user.create({
-            data: {
-                username: finalUsername,
-                email: email,
-                password: hashedPassword,
-                role: finalRole,
-                // Insert data tambahan cuma kalau dia UMKM
-                ...(finalRole === 'UMKM' && {
-                    kategoriBisnis: kategoriBisnis,
-                    lokasi: lokasi
-                })
-            }
-        });
-
-        return NextResponse.json({
-            success: true,
-            message: "akun sudah dibuat masbro",
-            user: {
-                id: newUser.id,
-                username: newUser.username,
-                email: newUser.email,
-                role: newUser.role
-            }
-        });
-    } catch(error) {
-        console.error(error);
-        return NextResponse.json({ success: false, message: "server meledak hehehee"}, { status: 500 });
+  try {
+    const body = await request.json().catch(() => null);
+    if (!body) {
+      return apiError('Format permintaan tidak valid.', 400, 'INVALID_JSON');
     }
+
+    const { email, password, role, nama, namaBisnis, kategoriBisnis, lokasi } = body;
+    const finalRole = normalizeRole(role);
+
+    if (!finalRole) {
+      return apiError('Peran tidak valid. Pilih Siswa atau UMKM.', 422, 'INVALID_ROLE');
+    }
+
+    const finalUsername = String(
+      finalRole === 'UMKM' ? namaBisnis || nama || '' : nama || namaBisnis || ''
+    ).trim();
+    const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+    const cleanPassword = typeof password === 'string' ? password : '';
+
+    if (!finalUsername || finalUsername.length < 2) {
+      return apiError('Nama wajib diisi minimal 2 karakter.', 422, 'INVALID_NAME');
+    }
+    if (!isValidEmail(cleanEmail)) {
+      return apiError('Format email tidak valid.', 422, 'INVALID_EMAIL');
+    }
+    if (cleanPassword.length < 6) {
+      return apiError('Password minimal 6 karakter.', 422, 'WEAK_PASSWORD');
+    }
+
+    const existingUser = await prisma.user.findUnique({ where: { email: cleanEmail } });
+    if (existingUser) {
+      return apiError('Email ini sudah terdaftar. Silakan masuk.', 409, 'EMAIL_EXISTS');
+    }
+
+    const hashedPassword = await bcrypt.hash(cleanPassword, 10);
+
+    const newUser = await prisma.$transaction(async (tx) => {
+      const created = await tx.user.create({
+        data: {
+          username: finalUsername,
+          email: cleanEmail,
+          password: hashedPassword,
+          role: finalRole,
+          bio:
+            finalRole === 'UMKM'
+              ? 'Mitra UMKM lokal di XPACT.'
+              : 'Siswa SMK yang aktif mengerjakan misi UMKM.',
+          avatarUrl:
+            finalRole === 'UMKM' ? '/kopium-profil1.png' : '/dita-profil.png',
+          ...(finalRole === 'UMKM'
+            ? {
+                kategoriBisnis: String(kategoriBisnis || 'F&B').trim(),
+                lokasi: String(lokasi || 'Indonesia').trim(),
+              }
+            : {}),
+        },
+      });
+
+      if (finalRole === 'STUDENT') {
+        const skills = await tx.skill.findMany({ select: { id: true } });
+        if (skills.length > 0) {
+          await tx.studentProgress.createMany({
+            data: skills.map((s) => ({
+              userId: created.id,
+              skillId: s.id,
+              currentXp: 0,
+              level: 1,
+            })),
+          });
+        }
+      }
+
+      return created;
+    });
+
+    const token = await signToken({
+      id: newUser.id,
+      username: newUser.username,
+      role: newUser.role,
+      email: newUser.email,
+    });
+
+    const safeUser = {
+      id: newUser.id,
+      username: newUser.username,
+      email: newUser.email,
+      role: newUser.role,
+      avatarUrl: newUser.avatarUrl,
+    };
+
+    const response = apiOk(
+      { user: safeUser },
+      'Pendaftaran berhasil. Akun Anda langsung masuk.',
+      201,
+      { user: safeUser }
+    );
+    return setSessionCookie(response, token);
+  } catch (error) {
+    console.error('Registration error:', error);
+    return apiError('Terjadi gangguan pada server saat pendaftaran.', 500, 'INTERNAL_ERROR');
+  }
 }

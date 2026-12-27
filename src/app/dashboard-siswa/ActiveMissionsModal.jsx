@@ -2,8 +2,7 @@ import React from 'react';
 import { X } from 'lucide-react';
 import Link from 'next/link'; 
 
-// 🔥 1. UBAH NAMA PROPS JADI `semuaMisi` BIAR SINKRON SAMA ACTIVEQUEST 🔥
-export default function ActiveMissionsModal({ isOpen, onClose, semuaMisi = [] }) {
+export default function ActiveMissionsModal({ isOpen, onClose, semuaMisi = [], onOpenSubmit = null }) {
   if (!isOpen) return null;
 
   return (
@@ -63,12 +62,19 @@ export default function ActiveMissionsModal({ isOpen, onClose, semuaMisi = [] })
                         {mission.status === 'REJECTED' ? 'BUTUH REVISI BOS!' : 'SEDANG DIKERJAKAN'}
                       </span>
                     </div>
-                    {/* Tombol Kumpulkan - Nanti arahin ke halaman upload file lu */}
-                    <Link href={`/dashboard-siswa/submit/${mission.questId}`} onClick={onClose}>
-                      <button className="bg-[#F59E0B] hover:bg-[#D97706] text-[#000010] font-black text-sm px-6 py-2.5 rounded-xl transition-all shadow-[0_4px_0_rgb(180,83,9)] hover:shadow-[0_2px_0_rgb(180,83,9)] hover:translate-y-[2px] active:translate-y-[4px] active:shadow-none w-max uppercase tracking-wide">
-                        Kumpulkan
-                      </button>
-                    </Link>
+                    {/* Tombol Kumpulkan - Langsung buka form kumpulkan modal */}
+                    <button 
+                      onClick={() => {
+                        if (onOpenSubmit) {
+                          onOpenSubmit(mission);
+                        } else {
+                          onClose();
+                        }
+                      }}
+                      className="bg-[#F59E0B] hover:bg-[#D97706] text-[#000010] font-black text-sm px-6 py-2.5 rounded-xl transition-all shadow-[0_4px_0_rgb(180,83,9)] hover:shadow-[0_2px_0_rgb(180,83,9)] hover:translate-y-[2px] active:translate-y-[4px] active:shadow-none w-max uppercase tracking-wide cursor-pointer"
+                    >
+                      Kumpulkan
+                    </button>
                   </div>
                 </div>
 

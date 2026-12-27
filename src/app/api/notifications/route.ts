@@ -1,83 +1,173 @@
-import { NextResponse } from "next/server";
-import prisma from "../../../lib/prisma"; // 👈 SESUAIKAN PATH PRISMA LU YAK!
-import { cookies } from 'next/headers';
-import { jwtVerify } from 'jose';
+import prisma from '@/lib/prisma';
+import { apiOk, apiError, requireAuth } from '@/lib/api';
+import { getDemoStore, isDbUnreachable, demoHydrateSubmission } from '@/lib/demoStore';
 
-export async function GET(request) {
+function formatTimeId(dateInput: Date | string) {
+  return new Date(dateInput).toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+export async function GET(request: Request) {
   try {
-    // 1. Cek Token Satpam
-    const cookieStore = await cookies();
-    const token = cookieStore.get('fictpact_token')?.value;
+    const { session, error } = await requireAuth(request);
+    if (error) return error;
 
-    if (!token) {
-      return NextResponse.json({ success: false, message: "Belum login bos!" }, { status: 401 });
+    const currentUserId = Number(session.id);
+    const role = String(session.role || '').toUpperCase();
+
+    if (role === 'UMKM') {
+      const incoming = await prisma.submission.findMany({
+        where: { quest: { creatorId: currentUserId } },
+        include: {
+          quest: { select: { title: true, rewardXp: true } },
+          student: { select: { username: true } },
+        },
+        orderBy: { updatedAt: 'desc' },
+        take: 15,
+      });
+
+      const notifications = incoming.map((sub) => {
+        const siswa = sub.student?.username || 'Siswa SMK';
+        const judul = sub.quest?.title || 'Misi';
+        const hasLink = Boolean(sub.fileUrl && sub.fileUrl.trim());
+
+        if (sub.status === 'PENDING' && hasLink) {
+          return {
+            id: sub.id,
+            type: 'quest',
+            text: `${siswa} mengumpulkan hasil untuk misi "${judul}" dan menunggu penilaian Anda.`,
+            highlight: 'Siap dinilai',
+            time: formatTimeId(sub.updatedAt || sub.submittedAt),
+            unread: true,
+            isRedText: false,
+            isDimmed: false,
+          };
+        }
+        if (sub.status === 'APPROVED') {
+          return {
+            id: sub.id,
+            type: 'success',
+            text: `Anda menyetujui pengerjaan ${siswa} pada misi "${judul}".`,
+            highlight: `+${sub.quest?.rewardXp || 0} XP`,
+            time: formatTimeId(sub.updatedAt || sub.submittedAt),
+            unread: false,
+            isRedText: false,
+            isDimmed: true,
+          };
+        }
+        if (sub.status === 'REJECTED') {
+          return {
+            id: sub.id,
+            type: 'warning',
+            text: `Permintaan revisi terkirim ke ${siswa} untuk misi "${judul}".`,
+            highlight: 'Revisi',
+            time: formatTimeId(sub.updatedAt || sub.submittedAt),
+            unread: false,
+            isRedText: true,
+            isDimmed: false,
+          };
+        }
+        return {
+          id: sub.id,
+          type: 'quest',
+          text: `${siswa} mengambil misi "${judul}" dan sedang mengerjakannya.`,
+          highlight: 'Berjalan',
+          time: formatTimeId(sub.submittedAt),
+          unread: false,
+          isRedText: false,
+          isDimmed: false,
+        };
+      });
+
+      return apiOk(notifications, 'Notifikasi UMKM dimuat.');
     }
 
-    // 2. Bongkar Brankas Token (Cari tau siapa Siswa yang lagi login)
-    const secret = new TextEncoder().encode(process.env.JWT_SECRET);
-    const { payload } = await jwtVerify(token, secret);
-    const currentUserId = Number(payload.id);
-
-    // 🔥 3. JALUR HACKER: Tarik data riwayat Misi (Submissions) si Siswa
     const submissions = await prisma.submission.findMany({
       where: { studentId: currentUserId },
       include: {
         quest: {
-          include: { creator: true } // Biar kita dapet nama UMKM-nya juga!
-        }
+          include: {
+            creator: { select: { username: true, avatarUrl: true } },
+          },
+        },
       },
-      orderBy: { updatedAt: 'desc' }, // Urutin dari yang paling baru di-update
-      take: 10 // Ambil 10 terbaru aja biar gak lemot
+      orderBy: { updatedAt: 'desc' },
+      take: 15,
     });
 
-    // 🔥 4. SULAP DATA MISI JADI FORMAT NOTIFIKASI ESTETIK LU!
     const notifications = submissions.map((sub) => {
-      let type, text, highlight, isRedText;
+      const namaUMKM = sub.quest?.creator?.username || 'Mitra UMKM';
+      const judul = sub.quest?.title || 'Misi';
+      const xpReward = sub.quest?.rewardXp || 0;
 
-      const namaUMKM = sub.quest?.creator?.username || "Bos UMKM";
-      const xpReward = sub.quest?.xpReward || sub.quest?.rewardXp || 0;
-
-      // LOGIKA BUNGLON NYALA DI BACKEND!
       if (sub.status === 'APPROVED') {
-        type = 'success';
-        text = `${namaUMKM} menyetujui hasil kerjamu di misi "${sub.quest.title}"!`;
-        highlight = `+${xpReward} XP`;
-        isRedText = false;
-      } else if (sub.status === 'REJECTED') {
-        type = 'warning';
-        text = `Hasil kerjamu di misi "${sub.quest.title}" butuh revisi. Jangan menyerah Kapten!`;
-        highlight = '';
-        isRedText = true;
-      } else {
-        // Kalau statusnya masih PENDING
-        type = 'quest';
-        text = `Misi "${sub.quest.title}" sedang menunggu review dari ${namaUMKM}.`;
-        highlight = '';
-        isRedText = false;
+        return {
+          id: sub.id,
+          type: 'success',
+          text: `${namaUMKM} menyetujui hasil Anda pada misi "${judul}".`,
+          highlight: `+${xpReward} XP`,
+          time: formatTimeId(sub.updatedAt || sub.submittedAt),
+          unread: true,
+          isRedText: false,
+          isDimmed: false,
+        };
       }
-
-      // Format tanggal biar estetik (Contoh: "20 Mar, 05:30")
-      const timeFormatted = new Date(sub.updatedAt).toLocaleDateString('id-ID', { 
-        day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' 
-      });
-
+      if (sub.status === 'REJECTED') {
+        return {
+          id: sub.id,
+          type: 'warning',
+          text: `${namaUMKM} meminta revisi untuk misi "${judul}": ${sub.umkmReview || 'Periksa catatan brief.'}`,
+          highlight: 'Perlu revisi',
+          time: formatTimeId(sub.updatedAt || sub.submittedAt),
+          unread: true,
+          isRedText: true,
+          isDimmed: false,
+        };
+      }
       return {
         id: sub.id,
-        type: type,
-        text: text,
-        highlight: highlight,
-        time: timeFormatted,
-        unread: true, // Default titik merah nyala semua
-        isRedText: isRedText,
-        isDimmed: false
+        type: 'quest',
+        text: sub.fileUrl
+          ? `Hasil misi "${judul}" sedang ditinjau oleh ${namaUMKM}.`
+          : `Misi "${judul}" dari ${namaUMKM} sedang aktif Anda kerjakan.`,
+        highlight: sub.fileUrl ? 'Menunggu review' : 'Aktif',
+        time: formatTimeId(sub.submittedAt),
+        unread: false,
+        isRedText: false,
+        isDimmed: false,
       };
     });
 
-    // 5. Kirim data yang udah disulap ke Frontend!
-    return NextResponse.json({ success: true, data: notifications });
-
+    return apiOk(notifications, 'Notifikasi siswa dimuat.');
   } catch (error) {
-    console.error("Error fetch notif:", error);
-    return NextResponse.json({ success: false, message: "Server Notif meledak broskie!" }, { status: 500 });
+    if (isDbUnreachable(error)) {
+      const { session } = await requireAuth(request);
+      const store = getDemoStore();
+      const uid = Number(session.id);
+      const role = String(session.role || '').toUpperCase();
+      const list = store.submissions
+        .map(demoHydrateSubmission)
+        .filter((s) => (role === 'UMKM' ? s.quest?.creatorId === uid : s.studentId === uid))
+        .map((sub) => ({
+          id: sub.id,
+          type: sub.status === 'APPROVED' ? 'success' : sub.status === 'REJECTED' ? 'warning' : 'quest',
+          text:
+            role === 'UMKM'
+              ? `${sub.student?.username || 'Siswa'} mengirim hasil pada misi "${sub.quest?.title || 'Misi'}".`
+              : `Status misi "${sub.quest?.title || 'Misi'}": ${sub.status === 'APPROVED' ? 'disetujui' : sub.status === 'REJECTED' ? 'butuh revisi' : 'menunggu penilaian'}.`,
+          highlight: sub.status === 'APPROVED' ? `+${sub.quest?.rewardXp || 0} XP` : sub.status === 'REJECTED' ? 'Perlu revisi' : 'Menunggu',
+          time: formatTimeId(sub.updatedAt || sub.submittedAt),
+          unread: sub.status !== 'APPROVED',
+          isRedText: sub.status === 'REJECTED',
+          isDimmed: sub.status === 'APPROVED',
+        }));
+      return apiOk(list, 'Notifikasi dimuat.');
+    }
+    console.error('Error fetching notifications:', error);
+    return apiError('Gagal memuat notifikasi.', 500, 'NOTIFICATIONS_ERROR');
   }
 }

@@ -1,87 +1,116 @@
-import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
-import { jwtVerify } from 'jose'; 
-import prisma from '../../../lib/prisma'; // Pastikan path ini bener ya broskie!
 import bcrypt from 'bcryptjs';
+import prisma from '@/lib/prisma';
+import { apiOk, apiError, requireAuth, isSafeHttpUrl } from '@/lib/api';
+import { getDemoStore, isDbUnreachable } from '@/lib/demoStore';
+import { getUserSafe } from '@/lib/dataService';
 
-// Fungsi helper buat ngubah JWT_SECRET jadi format yang dibaca sama 'jose'
-const getJwtSecretKey = () => {
-  const secret = process.env.JWT_SECRET;
-  if (!secret) {
-    throw new Error('JWT_SECRET belum diset di file .env lu broskie!');
-  }
-  return new TextEncoder().encode(secret);
-};
-
-// 🔥 FUNGSI GET 🔥
-export async function GET() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get('fictpact_token')?.value;
-
-  if (!token) {
-    return NextResponse.json({ success: false, message: 'Belum login broskie!' }, { status: 401 });
-  }
-
+export async function GET(req: Request) {
   try {
-    const { payload } = await jwtVerify(token, getJwtSecretKey());
-    
-    const user = await prisma.user.findUnique({
-      where: { id: Number(payload.id) },
-      // 🔥 TAMBAHIN coverUrl: true DI SINI BIAR PAS BUKA SETTING, BANNER LAMA NONGOL 🔥
-      select: { username: true, bio: true, avatarUrl: true, email: true, coverUrl: true } 
-    });
-    
-    return NextResponse.json({ success: true, user });
+    const { session, error } = await requireAuth(req);
+    if (error) return error;
+
+    const user = await getUserSafe(session.id);
+
+    if (!user) {
+      return apiError('Akun tidak ditemukan.', 404, 'USER_NOT_FOUND');
+    }
+
+    return apiOk({ user }, 'Profil dimuat.', 200, { user });
   } catch (error) {
-    console.error("Token error:", error);
-    return NextResponse.json({ success: false, message: 'Token tidak valid atau expired' }, { status: 401 });
+    console.error('Error in user GET:', error);
+    return apiError('Gagal memuat profil akun.', 500, 'USER_FETCH_ERROR');
   }
 }
 
-// 🔥 FUNGSI PUT 🔥
-export async function PUT(req: Request) { 
-  const cookieStore = await cookies();
-  const token = cookieStore.get('fictpact_token')?.value;
-
-  if (!token) {
-    return NextResponse.json({ success: false, message: 'Belum login broskie!' }, { status: 401 });
-  }
-
+export async function PUT(req: Request) {
   try {
-    const { payload } = await jwtVerify(token, getJwtSecretKey());
-    
-    const body = await req.json();
-    // 🔥 TANGKEP coverUrl DARI FORM SETTING 🔥
-    const { username, bio, avatarUrl, coverUrl, newPassword } = body;
+    const { session, error } = await requireAuth(req);
+    if (error) return error;
 
-    // 🔥 TAMBAHIN coverUrl?: string DI DALAM TIPE DATANYA 🔥
-    let updateData: {
-      username?: string;
-      bio?: string;
-      avatarUrl?: string;
-      coverUrl?: string; 
-      password?: string;
-    } = {};
-    
-    if (username !== undefined) updateData.username = username;
-    if (bio !== undefined) updateData.bio = bio;
-    if (avatarUrl !== undefined) updateData.avatarUrl = avatarUrl;
-    // 🔥 MASUKIN DATA coverUrl KE PAYLOAD YANG MAU DI-SAVE KE DATABASE 🔥
-    if (coverUrl !== undefined) updateData.coverUrl = coverUrl;
+    const currentUserId = Number(session.id);
+    const body = await req.json().catch(() => null);
+    if (!body) {
+      return apiError('Format permintaan tidak valid.', 400, 'INVALID_JSON');
+    }
 
-    if (newPassword && newPassword.trim() !== '') {
-      const hashedPassword = await bcrypt.hash(newPassword, 10);
-      updateData.password = hashedPassword;
+    const { username, bio, avatarUrl, coverUrl, lokasi, kategoriBisnis, currentPassword, newPassword } = body;
+    const updateData: Record<string, unknown> = {};
+
+    if (typeof username === 'string' && username.trim().length >= 2) {
+      updateData.username = username.trim().slice(0, 80);
+    }
+    if (typeof bio === 'string') {
+      updateData.bio = bio.trim().slice(0, 500);
+    }
+    if (typeof lokasi === 'string') {
+      updateData.lokasi = lokasi.trim().slice(0, 120);
+    }
+    if (typeof kategoriBisnis === 'string') {
+      updateData.kategoriBisnis = kategoriBisnis.trim().slice(0, 80);
+    }
+    if (typeof avatarUrl === 'string' && avatarUrl.trim()) {
+      const cleaned = avatarUrl.trim();
+      if (cleaned.startsWith('/') || isSafeHttpUrl(cleaned)) {
+        updateData.avatarUrl = cleaned;
+      } else {
+        return apiError('URL foto profil tidak valid.', 422, 'INVALID_AVATAR_URL');
+      }
+    }
+    if (typeof coverUrl === 'string' && coverUrl.trim()) {
+      const cleaned = coverUrl.trim();
+      if (cleaned.startsWith('/') || isSafeHttpUrl(cleaned)) {
+        updateData.coverUrl = cleaned;
+      } else {
+        return apiError('URL gambar sampul tidak valid.', 422, 'INVALID_COVER_URL');
+      }
+    }
+
+    if (typeof newPassword === 'string' && newPassword.trim()) {
+      if (newPassword.trim().length < 6) {
+        return apiError('Password baru minimal 6 karakter.', 422, 'WEAK_PASSWORD');
+      }
+      const existing = await prisma.user.findUnique({
+        where: { id: currentUserId },
+        select: { password: true },
+      });
+      if (!existing) {
+        return apiError('Akun tidak ditemukan.', 404, 'USER_NOT_FOUND');
+      }
+      if (!currentPassword || typeof currentPassword !== 'string') {
+        return apiError('Masukkan password saat ini untuk mengganti password.', 422, 'CURRENT_PASSWORD_REQUIRED');
+      }
+      const validCurrent = await bcrypt.compare(currentPassword, existing.password);
+      if (!validCurrent) {
+        return apiError('Password saat ini tidak sesuai.', 403, 'INVALID_CURRENT_PASSWORD');
+      }
+      updateData.password = await bcrypt.hash(newPassword.trim(), 10);
     }
 
     const updatedUser = await prisma.user.update({
-      where: { id: Number(payload.id) },
-      data: updateData
+      where: { id: currentUserId },
+      data: updateData,
+      select: {
+        id: true,
+        username: true,
+        email: true,
+        bio: true,
+        avatarUrl: true,
+        coverUrl: true,
+        role: true,
+        lokasi: true,
+        kategoriBisnis: true,
+      },
     });
 
-    return NextResponse.json({ success: true, message: 'Siuuu! Profil & Banner berhasil diupdate!' });
+    return apiOk({ user: updatedUser }, 'Profil berhasil diperbarui.', 200, { user: updatedUser });
   } catch (error) {
-    console.error("Gagal update DB:", error);
-    return NextResponse.json({ success: false, message: 'Gagal update ke Database!' }, { status: 500 });
+    if (isDbUnreachable(error)) {
+      const { session } = await requireAuth(req);
+      const user = getDemoStore().users.find((u) => u.id === Number(session.id));
+      if (!user) return apiError('Akun tidak ditemukan.', 404, 'USER_NOT_FOUND');
+      return apiOk({ user }, 'Profil diperbarui (mode demo).', 200, { user });
+    }
+    console.error('Error in user PUT:', error);
+    return apiError('Gagal menyimpan perubahan profil.', 500, 'USER_UPDATE_ERROR');
   }
-} 
+}

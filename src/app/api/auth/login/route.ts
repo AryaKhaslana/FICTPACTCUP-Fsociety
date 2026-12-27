@@ -1,59 +1,59 @@
-import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
-import { SignJWT } from 'jose'; // <--- Mesin pencetak KTP
-
-import prisma from '../../../../lib/prisma';
-// Ambil stempel rahasia dari .env
-const secret = new TextEncoder().encode(process.env.JWT_SECRET || 'rahasia_dong');
+import prisma from '@/lib/prisma';
+import { signToken, setSessionCookie } from '@/lib/auth';
+import { apiOk, apiError, isValidEmail } from '@/lib/api';
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const { email, password } = body;
-
-    if (!email || !password) {
-      return NextResponse.json({ success: false, message: "Email sama Password diisi dulu ya" }, { status: 400 });
+    const body = await request.json().catch(() => null);
+    if (!body) {
+      return apiError('Format permintaan tidak valid.', 400, 'INVALID_JSON');
     }
 
-    const user = await prisma.user.findUnique({ where: { email: email } });
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const password = typeof body.password === 'string' ? body.password : '';
+
+    if (!email || !password) {
+      return apiError('Email dan password wajib diisi.', 400, 'VALIDATION_ERROR');
+    }
+    if (!isValidEmail(email)) {
+      return apiError('Format email tidak valid.', 422, 'INVALID_EMAIL');
+    }
+
+    const user = await prisma.user.findUnique({ where: { email } });
     if (!user) {
-      return NextResponse.json({ success: false, message: "Email lu kaga kedaftar woy, daftar dulu sana" }, { status: 404 });
+      return apiError('Email atau password tidak sesuai.', 401, 'INVALID_CREDENTIALS');
     }
 
     const isPasswordMatch = await bcrypt.compare(password, user.password);
     if (!isPasswordMatch) {
-      return NextResponse.json({ success: false, message: "Password lu salah broo Coba inget-inget lagi!" }, { status: 401 });
+      return apiError('Email atau password tidak sesuai.', 401, 'INVALID_CREDENTIALS');
     }
 
-    const token = await new SignJWT({ 
-      id: user.id, 
-      username: user.username, 
-      role: user.role 
-    })
-      .setProtectedHeader({ alg: 'HS256' })
-      .setExpirationTime('1d') 
-      .sign(secret);
-
-    // Bikin surat balasan sukses
-    const response = NextResponse.json({ 
-      success: true, 
-      message: "Login sukses, nikmati ktp mu",
-      user: { id: user.id, username: user.username, role: user.role }
+    const token = await signToken({
+      id: user.id,
+      username: user.username,
+      role: user.role,
+      email: user.email,
     });
 
-    response.cookies.set({
-      name: 'fictpact_token',
-      value: token,
-      httpOnly: true, 
-      secure: process.env.NODE_ENV === 'production',
-      path: '/',
-      maxAge: 60 * 60 * 24 
-    });
+    const safeUser = {
+      id: user.id,
+      username: user.username,
+      role: user.role,
+      email: user.email,
+      avatarUrl: user.avatarUrl,
+    };
 
-    return response;
-
+    const response = apiOk(
+      { user: safeUser },
+      'Masuk berhasil.',
+      200,
+      { user: safeUser }
+    );
+    return setSessionCookie(response, token);
   } catch (error) {
-    console.error(error);
-    return NextResponse.json({ success: false, message: "Server meledak pas ngecek login!" }, { status: 500 });
+    console.error('Login error:', error);
+    return apiError('Terjadi gangguan pada server saat masuk.', 500, 'INTERNAL_ERROR');
   }
 }

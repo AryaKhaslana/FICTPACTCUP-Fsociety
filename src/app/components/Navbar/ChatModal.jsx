@@ -1,152 +1,197 @@
+'use client';
+
 import React, { useState, useRef, useEffect } from 'react';
-import { X, Paperclip, Send } from 'lucide-react';
-// 1. IMPORT PUSHER-JS BUAT FRONTEND
+import { X, Send } from 'lucide-react';
 import Pusher from 'pusher-js';
+import { getInitials } from '@/lib/questMedia';
+
+const INITIAL_CONTACTS = [
+  { id: 1, name: 'Kedai Kopi Kopium', topic: 'Desain Kemasan Cold Brew 250ml', time: '10:42' },
+  { id: 2, name: 'Warung Nasgor Cak Hadi', topic: 'Identitas Logo & Stiker Gerobak', time: 'Kemarin' },
+  { id: 3, name: 'Bakso Urat Murni', topic: 'Video Reels 30 Detik', time: '2 hari lalu' },
+];
 
 export default function ChatModal({ isOpen, onClose }) {
+  const [activeContact, setActiveContact] = useState(INITIAL_CONTACTS[0]);
   const [inputText, setInputText] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
+  const [isSending, setIsSending] = useState(false);
   const [messages, setMessages] = useState([
-    { id: 1, sender: 'umkm', text: 'Halo Pahlawan! Ini ruang chat Real-Time kita. Coba ketik sesuatu!', time: '10:42' },
+    {
+      id: 1,
+      sender: 'umkm',
+      text: 'Halo Nadia, silakan kirim pembaruan file label 250ml jika sudah siap ditinjau.',
+      time: '10:42',
+    },
   ]);
 
   const messagesEndRef = useRef(null);
-  
-  // Efek Auto-Scroll
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, isOpen]); 
+  }, [messages, isOpen]);
 
-  // 2. KITA PASANG TELINGA PUSHER DI SINI 👇
   useEffect(() => {
-    if (!isOpen) return; // Kalau modal nutup, gausah dengerin Pusher biar hemat RAM
+    if (!isOpen) return;
+    const pusherKey = process.env.NEXT_PUBLIC_PUSHER_KEY;
+    if (!pusherKey || pusherKey === 'demo_pusher_key') return;
 
-    // Nyalain mesin Pusher pake kunci public dari .env
-    const pusher = new Pusher(process.env.NEXT_PUBLIC_PUSHER_KEY, {
-      cluster: process.env.NEXT_PUBLIC_PUSHER_CLUSTER,
-    });
-
-    // Masuk ke ruangan "chat-room"
-    const channel = pusher.subscribe('chat-room');
-
-    // Kalau ada teriakan "new-message", tangkep datanya dan masukin ke layar!
-    channel.bind('new-message', (data) => {
-      setMessages((prev) => [...prev, data]);
-    });
-
-    // Bersihin telinga kalau modalnya ditutup (Biar laptop lu ga lemot)
-    return () => {
-      pusher.unsubscribe('chat-room');
-    };
+    try {
+      const pusher = new Pusher(pusherKey, {
+        cluster: process.env.NEXT_PUBLIC_PUSHER_CLUSTER || 'ap1',
+      });
+      const channel = pusher.subscribe('chat-room');
+      channel.bind('new-message', (data) => {
+        if (data && data.senderRole !== 'STUDENT') {
+          setMessages((prev) => [...prev, { ...data, sender: 'umkm' }]);
+        }
+      });
+      return () => {
+        try {
+          pusher.unsubscribe('chat-room');
+        } catch {
+          // ignore cleanup
+        }
+      };
+    } catch {
+      // Realtime channel unavailable in offline mode
+    }
   }, [isOpen]);
 
   if (!isOpen) return null;
 
-  // Data Dummy Kontak
-  const contacts = [
-    { id: 1, name: 'UMKM Nasgor', message: 'Baik kak, revisi logonya...', time: '10:42', unread: false, active: true },
-    { id: 2, name: 'UMKM Seblak', message: 'Baik kak, revisi logonya...', time: '10:42', unread: false },
-    { id: 3, name: 'Bakso mas roy', message: 'Baik kak, revisi logonya...', time: '10:42', unread: true },
-  ];
+  const handleSendMessage = async (e) => {
+    e.preventDefault();
+    const textToSend = inputText.trim();
+    if (!textToSend || isSending) return;
 
-  // 3. FUNGSI KIRIM KE API (TUKANG POS) 👇
-  const handleSendMessage = async () => {
-    if (!inputText.trim()) return;
-
-    // Simpen dulu teksnya, terus kosongin kolom inputnya biar cepet
-    const textToSend = inputText;
-    setInputText(''); 
+    setIsSending(true);
+    setErrorMsg('');
 
     try {
-      // Lempar ke API Tukang Pos yang lu bikin tadi
-      await fetch('/api/chat', {
+      const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          text: textToSend,
-          sender: 'me' // Karena ini Dashboard Siswa, sender-nya "me"
-        })
+        body: JSON.stringify({ text: textToSend }),
       });
-      // Ga perlu setMessages manual di sini, karena nanti Pusher yang bakal mantulin pesannya ke layar lu!
-    } catch (error) {
-      console.error("Waduh, gagal ngirim broskie:", error);
-    }
-  };
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setErrorMsg(data.message || 'Pesan gagal dikirim.');
+        return;
+      }
 
-  const handleKeyPress = (e) => {
-    if (e.key === 'Enter') {
-      handleSendMessage();
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: Date.now(),
+          sender: 'me',
+          text: textToSend,
+          time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
+        },
+      ]);
+      setInputText('');
+    } catch {
+      setErrorMsg('Gagal terhubung ke server pesan.');
+    } finally {
+      setIsSending(false);
     }
   };
 
   return (
-    <div 
-      className="fixed inset-0 z-[200] flex items-center justify-center bg-black/80 backdrop-blur-sm px-4 md:px-10"
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="chat-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0E0D0C]/85 px-4"
       onClick={onClose}
     >
-      <div 
-        className="w-full max-w-5xl h-[80vh] bg-[#000010] border border-gray-700 rounded-3xl overflow-hidden shadow-[0_0_50px_rgba(0,0,0,0.8)] flex flex-col md:flex-row animate-in fade-in zoom-in duration-200"
+      <div
+        className="w-full max-w-4xl h-[78dvh] bg-[#171614] border border-[#2A2723] flex flex-col md:flex-row overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        
-        {/* KOLOM KIRI */}
-        <div className="w-full md:w-1/3 lg:w-[30%] bg-[#0B0E14] border-r border-gray-800 flex flex-col h-1/2 md:h-full">
-          <div className="p-5 md:p-6 flex items-center gap-4 border-b border-gray-800">
-            <button onClick={onClose} className="text-[#F59E0B] hover:text-white transition-colors">
-              <X size={28} strokeWidth={3} />
+        <div className="w-full md:w-72 border-b md:border-b-0 md:border-r border-[#2A2723] bg-[#0E0D0C] flex flex-col max-h-44 md:max-h-none">
+          <div className="px-5 py-4 border-b border-[#2A2723] flex items-center justify-between">
+            <h2 id="chat-modal-title" className="font-display text-base font-bold text-[#F2F2F0]">
+              Pesan UMKM
+            </h2>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Tutup pesan"
+              className="md:hidden p-1 text-[#A6A096] hover:text-[#F2F2F0] cursor-pointer"
+            >
+              <X size={18} />
             </button>
-            <h2 className="text-xl font-pixel text-white tracking-widest mt-1">Kontak</h2>
           </div>
-
-          <div className="flex-1 overflow-y-auto scrollbar-thin scrollbar-thumb-[#F59E0B] scrollbar-track-transparent">
-            {contacts.map((contact) => (
-              <div 
-                key={contact.id} 
-                className={`flex items-center gap-3 p-4 cursor-pointer transition-colors border-b border-gray-800/50
-                  ${contact.active ? 'bg-[#1A1F30] border-l-4 border-l-[#F59E0B]' : 'hover:bg-[#111522] border-l-4 border-l-transparent'}
-                `}
-              >
-                <div className="w-10 h-10 rounded-full overflow-hidden bg-gray-700 shrink-0">
-                  <img src={`https://api.dicebear.com/7.x/initials/svg?seed=${contact.name}&backgroundColor=d97706`} alt={contact.name} className="w-full h-full object-cover" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h4 className="text-sm font-bold text-white truncate">{contact.name}</h4>
-                  <p className="text-xs text-gray-400 truncate mt-0.5">{contact.message}</p>
-                </div>
-                <div className="flex flex-col items-end gap-1 shrink-0">
-                  <span className="text-[10px] text-gray-500">{contact.time}</span>
-                  {contact.unread && <div className="w-2 h-2 rounded-full bg-red-600 shadow-[0_0_5px_rgba(220,38,38,0.8)]"></div>}
-                </div>
-              </div>
-            ))}
+          <div className="flex-1 overflow-y-auto divide-y divide-[#2A2723]">
+            {INITIAL_CONTACTS.map((contact) => {
+              const selected = activeContact.id === contact.id;
+              return (
+                <button
+                  key={contact.id}
+                  type="button"
+                  onClick={() => setActiveContact(contact)}
+                  className={`w-full text-left px-4 py-3.5 flex items-center gap-3 transition-colors cursor-pointer ${
+                    selected ? 'bg-[#23211E] text-[#F2F2F0]' : 'hover:bg-[#171614] text-[#D6CFC2]'
+                  }`}
+                >
+                  <span className="w-8 h-8 bg-[#2A2723] text-[#E8A317] text-xs font-bold flex items-center justify-center shrink-0">
+                    {getInitials(contact.name)}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold truncate">{contact.name}</p>
+                    <p className="text-xs text-[#A6A096] truncate">{contact.topic}</p>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* KOLOM KANAN */}
-        <div className="w-full md:w-2/3 lg:w-[70%] flex flex-col h-1/2 md:h-full bg-[#0F1423]">
-          
-          <div className="px-6 py-4 border-b border-gray-800 flex items-center gap-4 bg-[#0B0E14]/50">
-            <div className="w-10 h-10 rounded-full overflow-hidden bg-gray-700">
-              <img src="https://api.dicebear.com/7.x/initials/svg?seed=UMKM Nasgor&backgroundColor=d97706" alt="Avatar" className="w-full h-full object-cover" />
+        <div className="flex-1 flex flex-col min-h-0">
+          <div className="px-6 py-4 border-b border-[#2A2723] flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-[#F2F2F0] truncate">{activeContact.name}</p>
+              <p className="text-xs text-[#A6A096] truncate">{activeContact.topic}</p>
             </div>
-            <div>
-              <h3 className="text-base font-bold text-white">UMKM Nasgor</h3>
-              <p className="text-xs text-[#22D3EE] font-medium flex items-center gap-1.5 mt-0.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#22D3EE] animate-pulse"></span> Online
-              </p>
-            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Tutup ruang pesan"
+              className="hidden md:block p-1.5 text-[#A6A096] hover:text-[#F2F2F0] cursor-pointer"
+            >
+              <X size={20} />
+            </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-6 scrollbar-thin scrollbar-thumb-gray-700 scrollbar-track-transparent">
+          <div className="flex-1 overflow-y-auto p-6 space-y-4">
             {messages.map((chat) => (
-              <div key={chat.id} className={`flex ${chat.sender === 'me' ? 'justify-end' : 'justify-start'} animate-in slide-in-from-bottom-2 fade-in duration-300`}>
-                <div className={`max-w-[80%] md:max-w-[70%] rounded-2xl p-4 relative shadow-lg
-                  ${chat.sender === 'me' 
-                    ? 'bg-[#1E3A8A] text-white rounded-tr-none border border-blue-800' 
-                    : 'bg-[#D97706] text-[#000010] rounded-tl-none font-medium' 
+              <div
+                key={chat.id}
+                className={`flex ${chat.sender === 'me' ? 'justify-end' : 'justify-start'}`}
+              >
+                <div
+                  className={`max-w-[82%] px-4 py-3 text-sm leading-relaxed ${
+                    chat.sender === 'me'
+                      ? 'bg-[#E8A317] text-[#0E0D0C]'
+                      : 'bg-[#23211E] text-[#F2F2F0]'
                   }`}
                 >
-                  <p className="text-sm md:text-base leading-relaxed">{chat.text}</p>
-                  <span className={`block text-[10px] mt-2 text-right ${chat.sender === 'me' ? 'text-blue-300' : 'text-[#000010]/70'}`}>
+                  <p>{chat.text}</p>
+                  <span
+                    className={`block text-xs mt-1.5 tabular-nums ${
+                      chat.sender === 'me' ? 'text-[#0E0D0C]/75 text-right' : 'text-[#A6A096]'
+                    }`}
+                  >
                     {chat.time}
                   </span>
                 </div>
@@ -155,29 +200,35 @@ export default function ChatModal({ isOpen, onClose }) {
             <div ref={messagesEndRef} />
           </div>
 
-          <div className="p-4 md:p-6 bg-[#0B0E14] border-t border-gray-800">
-            <div className="flex items-center gap-3 bg-[#1A1F30] rounded-xl p-2 border border-gray-700 focus-within:border-[#F59E0B] transition-colors">
-              <button className="p-2 text-gray-400 hover:text-[#F59E0B] transition-colors">
-                <Paperclip size={20} />
-              </button>
-              <input 
-                type="text" 
-                placeholder="Ketik pesan..." 
+          <form onSubmit={handleSendMessage} className="p-4 border-t border-[#2A2723] bg-[#0E0D0C]">
+            {errorMsg && (
+              <p role="alert" className="mb-2 text-xs text-[#FCA5A5]">
+                {errorMsg}
+              </p>
+            )}
+            <div className="flex items-center gap-2">
+              <label htmlFor="student-chat-input" className="sr-only">
+                Tulis pesan untuk UMKM
+              </label>
+              <input
+                id="student-chat-input"
+                type="text"
+                maxLength={500}
+                placeholder="Tulis pesan singkat untuk mitra UMKM..."
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
-                onKeyDown={handleKeyPress}
-                className="flex-1 bg-transparent border-none focus:outline-none text-white text-sm px-2"
+                className="flex-1 bg-[#171614] border border-[#2A2723] px-4 py-2.5 text-sm text-[#F2F2F0] placeholder-[#736E66] focus:border-[#E8A317]"
               />
-              <button 
-                onClick={handleSendMessage}
-                className="bg-[#1E3A8A] hover:bg-blue-600 text-white p-2 md:px-4 md:py-2 rounded-lg flex items-center justify-center transition-colors active:scale-95"
+              <button
+                type="submit"
+                disabled={isSending || !inputText.trim()}
+                className="xp-chamfer bg-[#F2F2F0] text-[#0E0D0C] hover:bg-[#E8A317] disabled:opacity-40 px-4 py-2.5 text-sm font-bold flex items-center gap-2 transition-colors cursor-pointer"
               >
-                <Send size={18} className="md:mr-2" />
-                <span className="hidden md:block text-sm font-bold">Kirim</span>
+                <Send size={15} />
+                <span>{isSending ? 'Mengirim' : 'Kirim'}</span>
               </button>
             </div>
-          </div>
-
+          </form>
         </div>
       </div>
     </div>

@@ -1,53 +1,36 @@
 export const dynamic = 'force-dynamic';
 
 import React from 'react';
-import { cookies } from 'next/headers';
-import jwt from 'jsonwebtoken';
-import prisma from '../../../lib/prisma'; 
-import NavbarUMKM from '../../components/NavbarUMKM/NavbarUMKM'; 
+import { redirect } from 'next/navigation';
+import { getSessionUser } from '@/lib/auth';
+import { getUmkmDashboardData } from '@/lib/dataService';
+import NavbarUMKM from '../../components/NavbarUMKM/NavbarUMKM';
 import KanbanBoard from './KanbanBoard';
 
-export default async function QuestPage() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get('fictpact_token')?.value; 
+export const metadata = {
+  title: 'Kelola Misi UMKM | XPACT',
+};
 
-  let currentUserId = null;
-  if (token) {
-    try {
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
-      currentUserId = decoded.id; 
-    } catch (error) {
-      console.error("Token error broskie!");
-    }
+export default async function QuestPage() {
+  const session = await getSessionUser();
+  if (!session || !session.id) {
+    redirect('/login');
   }
 
-  const userData = await prisma.user.findUnique({
-    where: { id: currentUserId || 0 }
-  });
-
-  // 🔥 INI YANG BANG SEPUH TAMBAHIN! BAWA DATA SISWA SEKALI BARENG SUBMISSION-NYA!
-  const umkmQuests = await prisma.quest.findMany({
-    where: { creatorId: currentUserId || 0 },
-    include: {
-      submissions: {
-        orderBy: { id: 'desc' },
-        include: {
-          student: {
-            select: { username: true } // Bawa nama siswanya sekalian!
-          }
-        }
-      }
-    },
-    orderBy: { id: 'desc' }
-  });
+  const data = await getUmkmDashboardData(session.id);
+  if (!data || !data.userData) {
+    redirect('/login');
+  }
+  if (data.userData.role === 'STUDENT' || data.userData.role === 'SISWA') {
+    redirect('/dashboard-siswa');
+  }
 
   return (
-    <main className="min-h-screen bg-[#040414] text-white">
-      <NavbarUMKM userName={userData?.username} userAvatar={userData?.avatarUrl} />
-      <div className="max-w-7xl mx-auto px-4 mt-8">
-        {/* SUAPIN KE KANBAN BOARD 👇 */}
-        <KanbanBoard quests={umkmQuests} />
-      </div>
-    </main>
+    <div className="min-h-screen bg-[#0E0D0C] text-[#F2F2F0] pb-20">
+      <NavbarUMKM userName={data.userData.username} userAvatar={data.userData.avatarUrl} />
+      <main className="mx-auto max-w-[1200px] px-4 sm:px-6 pt-8">
+        <KanbanBoard quests={data.quests} />
+      </main>
+    </div>
   );
 }

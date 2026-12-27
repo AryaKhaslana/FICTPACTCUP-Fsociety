@@ -4,10 +4,11 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "prebuild": "node scripts/prepare-engines.js",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "postinstall": "prisma generate"
+    "postinstall": "node scripts/prepare-engines.js && prisma generate && node scripts/prepare-engines.js"
   },
   "dependencies": {
     "@prisma/client": "^6.19.2",

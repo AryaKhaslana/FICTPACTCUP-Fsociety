@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 
 const HowItWorks = () => {
   const words = ["Grow?", "Hack?", "Develop?", "Skill?"];
@@ -133,12 +134,12 @@ const HowItWorks = () => {
             </span>
           </h1>
 
-          <button
-            type="button"
-            className="mt-2 md:mt-4 px-8 md:px-10 py-4 md:py-3 bg-[#FFB800] hover:bg-[#E6A600] text-black font-bold text-base md:text-lg rounded-xl transition-all shadow-[0_4px_0_0_#996E00] hover:shadow-[0_2px_0_0_#996E00] hover:translate-y-1 active:translate-y-2 active:shadow-none uppercase tracking-wide"
+          <Link
+            href="/register"
+            className="mt-2 md:mt-4 px-8 md:px-10 py-4 md:py-3 bg-[#FFB800] hover:bg-[#E6A600] text-black font-bold text-base md:text-lg rounded-xl transition-all shadow-[0_4px_0_0_#996E00] hover:shadow-[0_2px_0_0_#996E00] hover:translate-y-1 active:translate-y-2 active:shadow-none uppercase tracking-wide inline-block"
           >
             Start Adventure for Free
-          </button>
+          </Link>
           </div>
         </div>
       </section>

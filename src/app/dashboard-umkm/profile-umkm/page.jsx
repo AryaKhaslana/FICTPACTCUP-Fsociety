@@ -1,85 +1,96 @@
+export const dynamic = 'force-dynamic';
+
 import React from 'react';
-import { cookies } from 'next/headers';
-import { jwtVerify } from 'jose';
-import prisma from '../../../lib/prisma'; // 👈 Pastiin path prisma lu bener ya broskie!
+import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { getSessionUser } from '@/lib/auth';
+import { getUmkmDashboardData } from '@/lib/dataService';
+import NavbarUMKM from '../../components/NavbarUMKM/NavbarUMKM';
+import { formatXp, getInitials } from '@/lib/questMedia';
 
-import ProfileClient from './ProfileClient';
-import TentangKedai from './TentangKedai';
-import MisiOpenList from './MisiOpenList';
-import NavbarUMKM from '../../components/NavbarUMKM/NavbarUMKM'; 
+export const metadata = {
+  title: 'Profil Usaha UMKM | XPACT',
+};
 
-export default async function Page() {
-  
-  // 🔥 1. BONGKAR BRANKAS JWT & TARIK DATA DARI DATABASE 🔥
-  const cookieStore = await cookies();
-  const token = cookieStore.get('fictpact_token')?.value;
-  let currentUser = null;
-
-  if (token) {
-    try {
-      const secret = new TextEncoder().encode(process.env.JWT_SECRET);
-      const { payload } = await jwtVerify(token, secret);
-      
-      currentUser = await prisma.user.findUnique({
-        where: { id: Number(payload.id) },
-        select: { 
-          username: true, 
-          avatarUrl: true,
-          bio: true, 
-          lokasi: true, 
-          kategoriBisnis: true,
-          coverUrl: true, // 🔥 1. INI DIA TARIKAN BUAT BANNER FATIH! 🔥
-          
-          // 🔥 2. INI BUAT NAMPILIN DAFTAR MISI DI BAWAH BIAR GAK KOSONG 🔥
-          questsCreated: {
-            where: { status: 'OPEN' }, 
-            select: {
-              id: true,
-              title: true,
-              rewardXp: true, // Sesuai nama kolom di schema Prisma lu
-              status: true
-              // thumbnailUrl: true // 👈 Buka komen ini kalau lu nanti nambahin gambar quest di Prisma
-            },
-            take: 3, 
-            orderBy: { createdAt: 'desc' } 
-          }
-        }
-      });
-    } catch (error) {
-      console.error("Waduh, token bermasalah kapten!", error);
-    }
+export default async function UmkmProfilePage() {
+  const session = await getSessionUser();
+  if (!session || !session.id) {
+    redirect('/login');
   }
 
+  const data = await getUmkmDashboardData(session.id);
+  if (!data || !data.userData) {
+    redirect('/login');
+  }
+  if (data.userData.role === 'STUDENT') {
+    redirect('/dashboard-siswa');
+  }
+
+  const { userData, quests } = data;
+  const openQuests = quests.filter((q) => q.status === 'OPEN');
+
   return (
-    // 1. WRAPPER UTAMA
-    <div className="min-h-screen bg-[#0A0D1A] font-sans pb-16">
-      
-      {/* 2. NAVBAR: Disuapin data nama dan foto */}
-      <NavbarUMKM 
-        userName={currentUser?.username || "Klien UMKM"} 
-        userAvatar={currentUser?.avatarUrl} 
-      />
-      
-      {/* 3. CONTAINER KONTEN */}
-      <div className="max-w-5xl mx-auto px-4 md:px-8 mt-8 space-y-6 relative z-10">
-        
-        {/* 🔥 Bagian Atas: Disuapin data userData penuh termasuk coverUrl 🔥 */}
-        <ProfileClient userData={currentUser} />
-        
-        {/* Bagian Bawah (Grid 2 Kolom) */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          
-          <TentangKedai 
-            bio={currentUser?.bio || null} 
-            lokasi={currentUser?.lokasi || null} 
-          />
-          
-          {/* 🔥 UBAH CARA MANGGILNYA JADI GINI BIAR NYAMBUNG SAMA PROPS KOMPONENNYA 🔥 */}
-          <MisiOpenList quests={currentUser?.questsCreated || []} />
-          
-        </div>
-        
-      </div>
+    <div className="min-h-screen bg-[#0E0D0C] text-[#F2F2F0] pb-20">
+      <NavbarUMKM userName={userData.username} userAvatar={userData.avatarUrl} />
+
+      <main className="mx-auto max-w-[1120px] px-4 sm:px-6 pt-8 flex flex-col gap-6">
+        <header className="bg-[#171614] p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+          <div className="flex items-center gap-5">
+            {userData.avatarUrl ? (
+              <img src={userData.avatarUrl} alt={userData.username} width={72} height={72} className="w-18 h-18 object-cover bg-[#23211E] shrink-0" />
+            ) : (
+              <span className="w-18 h-18 bg-[#23211E] text-[#E8A317] font-display text-2xl font-bold flex items-center justify-center shrink-0">
+                {getInitials(userData.username)}
+              </span>
+            )}
+            <div>
+              <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#F2F2F0]">
+                {userData.username}
+              </h1>
+              <p className="mt-1 text-sm text-[#E8A317] font-semibold">
+                {userData.kategoriBisnis || 'UMKM Lokal'} · {userData.lokasi || 'Indonesia'}
+              </p>
+              <p className="mt-2 text-sm text-[#A6A096] max-w-xl leading-relaxed">
+                {userData.bio || 'Profil usaha mitra XPACT.'}
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/settings"
+            className="xp-chamfer bg-[#23211E] text-[#F2F2F0] hover:bg-[#322F2A] px-5 py-2.5 text-sm font-semibold shrink-0"
+          >
+            Edit Profil Usaha
+          </Link>
+        </header>
+
+        <section className="bg-[#171614] p-6">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="font-display text-lg font-bold text-[#F2F2F0]">
+              Misi Terbuka Saat Ini ({openQuests.length})
+            </h2>
+            <Link href="/dashboard-umkm/quest" className="text-xs font-semibold text-[#E8A317] hover:text-[#F2F2F0]">
+              Kelola di Kanban
+            </Link>
+          </div>
+          {openQuests.length === 0 ? (
+            <p className="text-sm text-[#A6A096]">Belum ada misi terbuka saat ini.</p>
+          ) : (
+            <div className="divide-y divide-[#2A2723]">
+              {openQuests.map((q) => (
+                <div key={q.id} className="py-3.5 flex items-center justify-between gap-4">
+                  <div>
+                    <p className="text-sm font-semibold text-[#F2F2F0]">{q.title}</p>
+                    <p className="text-xs text-[#A6A096] mt-0.5">{q.category?.name || 'Umum'}</p>
+                  </div>
+                  <span className="text-xs font-bold text-[#E8A317] tabular-nums">
+                    +{formatXp(q.rewardXp)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </main>
     </div>
   );
 }
