@@ -133,7 +133,7 @@ export default function ActiveQuest({ activeData = [] }) {
                 key={mission.id}
                 className="bg-[#171614] flex flex-col sm:flex-row overflow-hidden"
               >
-                <div className="sm:w-44 h-36 sm:h-auto shrink-0 bg-[#23211E]">
+                <div className="sm:w-52 aspect-[4/3] sm:aspect-auto shrink-0 bg-[#23211E] overflow-hidden">
                   <img
                     src={cover}
                     alt={mission.quest?.title || 'Sampul misi'}

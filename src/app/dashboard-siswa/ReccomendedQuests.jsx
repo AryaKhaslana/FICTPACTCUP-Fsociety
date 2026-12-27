@@ -78,7 +78,7 @@ export default function RecommendedQuests({ questsData = [] }) {
                 key={quest.id}
                 className="group bg-[#171614] hover:bg-[#1E1D1A] transition-colors flex flex-col overflow-hidden"
               >
-                <div className="h-36 w-full bg-[#23211E] overflow-hidden">
+                <div className="aspect-[4/3] w-full bg-[#23211E] overflow-hidden">
                   <img
                     src={cover}
                     alt={quest.title}

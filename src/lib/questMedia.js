@@ -1,12 +1,12 @@
-// Maps each quest category or business domain to real local photographs in /public
+// Maps each quest category or business domain to crisp 4:3 local photographs in /public
 
 const LOCAL_COVERS = {
-  kopi: '/kopiumbg.png',
-  nasgor: '/nasgorbg.png',
-  bakso: '/foto-bakso.png',
+  kopi: '/photos/kopium-cafe.jpg',
+  nasgor: '/photos/kuliner-umkm.jpg',
+  bakso: '/photos/video-craft.jpg',
   geprek: '/ayam-geprek.jpg',
-  studio: '/ditabg.png',
-  fallback: '/kopiumbg.png',
+  studio: '/photos/smk-studio.jpg',
+  fallback: '/photos/kopium-cafe.jpg',
 };
 
 export function getQuestCoverImage(quest = {}) {
@@ -18,16 +18,16 @@ export function getQuestCoverImage(quest = {}) {
   if (haystack.includes('geprek') || haystack.includes('ayam') || haystack.includes('sambal')) {
     return LOCAL_COVERS.geprek;
   }
-  if (haystack.includes('sablon') || haystack.includes('studio') || haystack.includes('katalog') || haystack.includes('web')) {
+  if (haystack.includes('sablon') || haystack.includes('studio') || haystack.includes('katalog') || haystack.includes('web') || haystack.includes('kalkulator')) {
     return LOCAL_COVERS.studio;
   }
-  if (haystack.includes('bakso') || haystack.includes('mie')) {
+  if (haystack.includes('video') || haystack.includes('reels') || haystack.includes('bakso') || haystack.includes('mie')) {
     return LOCAL_COVERS.bakso;
   }
-  if (haystack.includes('nasgor') || haystack.includes('nasi') || haystack.includes('gerobak') || haystack.includes('warung')) {
+  if (haystack.includes('nasgor') || haystack.includes('nasi') || haystack.includes('gerobak') || haystack.includes('warung') || haystack.includes('kemasan') || haystack.includes('stiker')) {
     return LOCAL_COVERS.nasgor;
   }
-  if (haystack.includes('kopi') || haystack.includes('kopium') || haystack.includes('kafe') || haystack.includes('cold brew')) {
+  if (haystack.includes('kopi') || haystack.includes('kopium') || haystack.includes('kafe') || haystack.includes('menu')) {
     return LOCAL_COVERS.kopi;
   }
   return LOCAL_COVERS.fallback;
