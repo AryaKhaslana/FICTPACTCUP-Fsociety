@@ -1,3 +1,4 @@
+import { revalidateTag } from 'next/cache';
 import prisma from '@/lib/prisma';
 import { apiOk, apiError, requireAuth } from '@/lib/api';
 import { getDemoStore, isDbUnreachable, demoHydrateQuest } from '@/lib/demoStore';
@@ -57,7 +58,11 @@ export async function GET(request: Request) {
       },
     });
 
-    return apiOk(quests, 'Daftar misi dimuat.');
+    const response = apiOk(quests, 'Daftar misi dimuat.');
+    if (!search) {
+      response.headers.set('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=120');
+    }
+    return response;
   } catch (error) {
     if (isDbUnreachable(error)) {
       let items = getDemoStore().quests.map(demoHydrateQuest);
@@ -129,6 +134,7 @@ export async function POST(req: Request) {
       },
     });
 
+    revalidateTag('quests', { expire: 0 });
     return apiOk(newQuest, 'Misi berhasil dipublikasikan.', 201);
   } catch (err) {
     if (isDbUnreachable(err)) {

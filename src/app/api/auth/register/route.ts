@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import { revalidateTag } from 'next/cache';
 import prisma from '@/lib/prisma';
 import { signToken, setSessionCookie } from '@/lib/auth';
 import { apiOk, apiError, isValidEmail, normalizeRole } from '@/lib/api';
@@ -79,11 +80,16 @@ export async function POST(request: Request) {
       return created;
     });
 
+    if (finalRole === 'STUDENT') {
+      revalidateTag('leaderboard', { expire: 0 });
+    }
+
     const token = await signToken({
       id: newUser.id,
       username: newUser.username,
       role: newUser.role,
       email: newUser.email,
+      avatarUrl: newUser.avatarUrl || null,
     });
 
     const safeUser = {

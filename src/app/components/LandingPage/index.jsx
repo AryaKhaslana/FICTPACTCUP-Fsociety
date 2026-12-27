@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { getQuestCoverImage, formatXp } from '@/lib/questMedia';
 
 // Deterministic 144-tile diagram: scattered UMKM tasks -> compressed mission ribbon -> ordered amber portfolios
@@ -114,6 +115,7 @@ const DEFAULT_SPECIMENS = [
 const SPECIMEN_TILES = ['#212B23', '#1E242B', '#2B211B', '#1E242B', '#212B23'];
 
 export default function LandingPage({ initialQuests = [] }) {
+  const router = useRouter();
   const [activeMode, setActiveMode] = useState('STUDENT');
   const [demoLoading, setDemoLoading] = useState(null);
   const [demoError, setDemoError] = useState('');
@@ -152,8 +154,10 @@ export default function LandingPage({ initialQuests = [] }) {
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        window.location.href =
+        const target =
           data.redirectTo || (role === 'UMKM' ? '/dashboard-umkm' : '/dashboard-siswa');
+        router.push(target);
+        router.refresh();
       } else {
         setDemoError(data.message || 'Gagal memulai sesi demo.');
         setDemoLoading(null);

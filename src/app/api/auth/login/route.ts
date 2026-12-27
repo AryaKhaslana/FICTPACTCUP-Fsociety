@@ -35,6 +35,7 @@ export async function POST(request: Request) {
       username: user.username,
       role: user.role,
       email: user.email,
+      avatarUrl: user.avatarUrl || null,
     });
 
     const safeUser = {

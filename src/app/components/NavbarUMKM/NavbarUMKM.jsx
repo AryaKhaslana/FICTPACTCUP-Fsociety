@@ -2,11 +2,13 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import dynamic from 'next/dynamic';
+import { usePathname, useRouter } from 'next/navigation';
 import { LogOut, User, Settings, Menu, X, Bell, MessageSquare, ArrowLeftRight } from 'lucide-react';
-import NotificationModal from '../../dashboard-siswa/NotificationModal';
-import ChatModalUMKM from './ChatModalUMKM';
 import { getInitials } from '@/lib/questMedia';
+
+const NotificationModal = dynamic(() => import('../../dashboard-siswa/NotificationModal'), { ssr: false });
+const ChatModalUMKM = dynamic(() => import('./ChatModalUMKM'), { ssr: false });
 
 const LINKS = [
   { href: '/dashboard-umkm', label: 'Ringkasan' },
@@ -16,6 +18,7 @@ const LINKS = [
 ];
 
 export default function NavbarUMKM({ userName = 'Mitra UMKM', userAvatar }) {
+  const router = useRouter();
   const pathname = usePathname();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
@@ -52,7 +55,9 @@ export default function NavbarUMKM({ userName = 'Mitra UMKM', userAvatar }) {
         body: JSON.stringify({ role: 'STUDENT' }),
       });
       if (res.ok) {
-        window.location.href = '/dashboard-siswa';
+        setIsDropdownOpen(false);
+        router.push('/dashboard-siswa');
+        router.refresh();
       }
     } finally {
       setSwitchingRole(false);
@@ -205,8 +210,8 @@ export default function NavbarUMKM({ userName = 'Mitra UMKM', userAvatar }) {
         </div>
       )}
 
-      <NotificationModal isOpen={isNotifOpen} onClose={() => setIsNotifOpen(false)} />
-      <ChatModalUMKM isOpen={isChatOpen} onClose={() => setIsChatOpen(false)} />
+      {isNotifOpen && <NotificationModal isOpen={isNotifOpen} onClose={() => setIsNotifOpen(false)} />}
+      {isChatOpen && <ChatModalUMKM isOpen={isChatOpen} onClose={() => setIsChatOpen(false)} />}
     </header>
   );
 }

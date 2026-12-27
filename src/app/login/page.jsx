@@ -2,8 +2,10 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 
 export default function LoginPage() {
+  const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -26,13 +28,14 @@ export default function LoginPage() {
 
       if (response.ok && data.success) {
         const userRole = data.user?.role || data.data?.user?.role;
-        if (userRole === 'UMKM') {
-          window.location.href = '/dashboard-umkm';
-        } else if (userRole === 'STUDENT') {
-          window.location.href = '/dashboard-siswa';
-        } else {
-          window.location.href = '/';
-        }
+        const target =
+          userRole === 'UMKM'
+            ? '/dashboard-umkm'
+            : userRole === 'STUDENT'
+              ? '/dashboard-siswa'
+              : '/';
+        router.push(target);
+        router.refresh();
       } else {
         setErrorMsg(data.message || 'Email atau password tidak sesuai.');
       }
@@ -54,8 +57,10 @@ export default function LoginPage() {
       });
       const data = await response.json();
       if (response.ok && data.success) {
-        window.location.href =
+        const target =
           data.redirectTo || (role === 'UMKM' ? '/dashboard-umkm' : '/dashboard-siswa');
+        router.push(target);
+        router.refresh();
       } else {
         setErrorMsg(data.message || 'Gagal memulai sesi demo.');
         setDemoLoading(null);

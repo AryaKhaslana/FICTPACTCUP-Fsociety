@@ -3,7 +3,7 @@ export const dynamic = 'force-dynamic';
 import React from 'react';
 import { redirect } from 'next/navigation';
 import { getSessionUser } from '@/lib/auth';
-import { getUserSafe } from '@/lib/dataService';
+import { sessionToNavUser } from '@/lib/dataService';
 import EksplorSiswaPage from './EksplorSiswa';
 import NavbarUMKM from '../../components/NavbarUMKM/NavbarUMKM';
 
@@ -17,7 +17,7 @@ export default async function EksplorPage() {
     redirect('/login');
   }
 
-  const loggedInUser = await getUserSafe(session.id);
+  const loggedInUser = sessionToNavUser(session);
   if (!loggedInUser) {
     redirect('/login');
   }

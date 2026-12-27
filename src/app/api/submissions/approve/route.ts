@@ -1,3 +1,4 @@
+import { revalidateTag } from 'next/cache';
 import prisma from '@/lib/prisma';
 import { apiOk, apiError, requireAuth, parsePositiveInt } from '@/lib/api';
 import { getDemoStore, isDbUnreachable } from '@/lib/demoStore';
@@ -75,6 +76,8 @@ export async function POST(request: Request) {
     if (outcome.kind === 'ALREADY_APPROVED') return apiError('Hasil misi ini sudah disetujui sebelumnya.', 409, 'ALREADY_APPROVED');
     if (outcome.kind === 'NO_DELIVERABLE') return apiError('Siswa belum melampirkan tautan hasil karya.', 409, 'NO_DELIVERABLE');
 
+    revalidateTag('quests', { expire: 0 });
+    revalidateTag('leaderboard', { expire: 0 });
     return apiOk(
       { submissionId, xpAwarded: outcome.xpReward },
       `Hasil disetujui dan +${outcome.xpReward} XP diberikan ke siswa.`

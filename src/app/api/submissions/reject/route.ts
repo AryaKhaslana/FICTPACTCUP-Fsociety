@@ -1,3 +1,4 @@
+import { revalidateTag } from 'next/cache';
 import prisma from '@/lib/prisma';
 import { apiOk, apiError, requireAuth, parsePositiveInt } from '@/lib/api';
 import { getDemoStore, isDbUnreachable } from '@/lib/demoStore';
@@ -47,6 +48,7 @@ export async function POST(req: Request) {
     if (outcome.kind === 'FORBIDDEN') return apiError('Hanya UMKM pembuat misi yang dapat meminta revisi.', 403, 'FORBIDDEN');
     if (outcome.kind === 'ALREADY_APPROVED') return apiError('Misi yang sudah disetujui tidak dapat diminta revisi.', 409, 'ALREADY_APPROVED');
 
+    revalidateTag('quests', { expire: 0 });
     return apiOk(outcome.updated, 'Catatan revisi terkirim ke siswa.');
   } catch (err) {
     if (isDbUnreachable(err)) {

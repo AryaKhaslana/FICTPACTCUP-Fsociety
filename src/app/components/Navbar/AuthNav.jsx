@@ -2,11 +2,13 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { usePathname, useRouter } from 'next/navigation';
 import { LogOut, User, Settings, Menu, X, Bell, MessageSquare, Search, ArrowLeftRight } from 'lucide-react';
-import NotificationModal from '../../dashboard-siswa/NotificationModal';
-import ChatModal from './ChatModal';
 import { getInitials } from '@/lib/questMedia';
+
+const NotificationModal = dynamic(() => import('../../dashboard-siswa/NotificationModal'), { ssr: false });
+const ChatModal = dynamic(() => import('./ChatModal'), { ssr: false });
 
 const LINKS = [
   { href: '/dashboard-siswa', label: 'Beranda' },
@@ -54,7 +56,9 @@ export default function AuthNav({ userName = 'Siswa SMK', userAvatar }) {
         body: JSON.stringify({ role: 'UMKM' }),
       });
       if (res.ok) {
-        window.location.href = '/dashboard-umkm';
+        setIsDropdownOpen(false);
+        router.push('/dashboard-umkm');
+        router.refresh();
       }
     } finally {
       setSwitchingRole(false);
@@ -228,8 +232,8 @@ export default function AuthNav({ userName = 'Siswa SMK', userAvatar }) {
         </div>
       )}
 
-      <NotificationModal isOpen={isNotifOpen} onClose={() => setIsNotifOpen(false)} />
-      <ChatModal isOpen={isChatOpen} onClose={() => setIsChatOpen(false)} />
+      {isNotifOpen && <NotificationModal isOpen={isNotifOpen} onClose={() => setIsNotifOpen(false)} />}
+      {isChatOpen && <ChatModal isOpen={isChatOpen} onClose={() => setIsChatOpen(false)} />}
     </header>
   );
 }

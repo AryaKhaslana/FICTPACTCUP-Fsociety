@@ -3,7 +3,7 @@ export const dynamic = 'force-dynamic';
 import React from 'react';
 import Link from 'next/link';
 import { getSessionUser } from '@/lib/auth';
-import { getUserSafe, getQuestDetailSafe } from '@/lib/dataService';
+import { sessionToNavUser, getQuestDetailSafe } from '@/lib/dataService';
 import Navbar from '../../components/Navbar';
 import QuestDetailClient from './QuestDetailClient';
 
@@ -11,8 +11,11 @@ export default async function QuestDetailPage({ params }) {
   const resolvedParams = await params;
   const questId = Number(resolvedParams.id);
 
-  const session = await getSessionUser();
-  const userData = session?.id ? await getUserSafe(session.id) : null;
+  const [session, quest] = await Promise.all([
+    getSessionUser(),
+    Number.isInteger(questId) && questId > 0 ? getQuestDetailSafe(questId) : Promise.resolve(null),
+  ]);
+  const userData = sessionToNavUser(session);
 
   if (!Number.isInteger(questId) || questId <= 0) {
     return (
@@ -31,8 +34,6 @@ export default async function QuestDetailPage({ params }) {
       </div>
     );
   }
-
-  const quest = await getQuestDetailSafe(questId);
 
   if (!quest) {
     return (

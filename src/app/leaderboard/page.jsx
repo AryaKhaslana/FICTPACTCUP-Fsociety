@@ -2,7 +2,7 @@ export const dynamic = 'force-dynamic';
 
 import React from 'react';
 import { getSessionUser } from '@/lib/auth';
-import { getUserSafe, getLeaderboardSafe } from '@/lib/dataService';
+import { sessionToNavUser, getLeaderboardSafe } from '@/lib/dataService';
 import Navbar from '../components/Navbar';
 import LeaderboardList from './LeaderboardList';
 
@@ -11,11 +11,11 @@ export const metadata = {
 };
 
 export default async function LeaderboardPage() {
-  const session = await getSessionUser();
-  const [loggedInUser, initialUsers] = await Promise.all([
-    session?.id ? getUserSafe(session.id) : Promise.resolve(null),
+  const [session, initialUsers] = await Promise.all([
+    getSessionUser(),
     getLeaderboardSafe('all'),
   ]);
+  const loggedInUser = sessionToNavUser(session);
 
   return (
     <div className="min-h-screen bg-[#0E0D0C] text-[#F2F2F0] pb-24">

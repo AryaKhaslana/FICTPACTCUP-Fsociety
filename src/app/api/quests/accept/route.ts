@@ -1,3 +1,4 @@
+import { revalidateTag } from 'next/cache';
 import prisma from '@/lib/prisma';
 import { apiOk, apiError, requireAuth, parsePositiveInt } from '@/lib/api';
 import { getDemoStore, isDbUnreachable } from '@/lib/demoStore';
@@ -50,6 +51,7 @@ export async function POST(request: Request) {
     if (outcome.kind === 'ALREADY_TAKEN') return apiError('Misi ini sudah diambil atau ditutup.', 409, 'QUEST_UNAVAILABLE');
     if (outcome.kind === 'DUPLICATE') return apiError('Anda sudah mengambil misi ini.', 409, 'ALREADY_ACCEPTED');
 
+    revalidateTag('quests', { expire: 0 });
     return apiOk(outcome.submission, 'Misi berhasil diambil. Mulai kerjakan dan kumpulkan hasilnya.', 201);
   } catch (err) {
     if (isDbUnreachable(err)) {

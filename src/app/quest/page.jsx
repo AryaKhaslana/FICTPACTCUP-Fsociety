@@ -2,7 +2,7 @@ export const dynamic = 'force-dynamic';
 
 import React from 'react';
 import { getSessionUser } from '@/lib/auth';
-import { getUserSafe, getOpenQuestsSafe } from '@/lib/dataService';
+import { sessionToNavUser, getOpenQuestsSafe } from '@/lib/dataService';
 import Navbar from '../components/Navbar';
 import QuestListClient from './QuestListClient';
 
@@ -13,12 +13,11 @@ export const metadata = {
 export default async function QuestBoardPage({ searchParams }) {
   const resolvedSearchParams = await searchParams;
   const initialSearch = resolvedSearchParams?.search || '';
-  const session = await getSessionUser();
-
-  const [userData, rawQuests] = await Promise.all([
-    session?.id ? getUserSafe(session.id) : Promise.resolve(null),
+  const [session, rawQuests] = await Promise.all([
+    getSessionUser(),
     getOpenQuestsSafe(40),
   ]);
+  const userData = sessionToNavUser(session);
 
   const quests = rawQuests.map((q) => ({
     id: q.id,

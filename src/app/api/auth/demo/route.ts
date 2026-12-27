@@ -34,6 +34,7 @@ export async function POST(request: Request) {
       username: targetUser.username,
       role: targetUser.role,
       email: targetUser.email,
+      avatarUrl: targetUser.avatarUrl || null,
       isDemo: true,
     });
 

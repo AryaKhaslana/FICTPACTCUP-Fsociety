@@ -42,7 +42,30 @@ export async function ensureSkills() {
   return map;
 }
 
+let cachedDemoPair = null;
+
 export async function ensureDemoEnvironment() {
+  if (cachedDemoPair) {
+    return cachedDemoPair;
+  }
+
+  // Fast path: 1 parallel lookup skips 20+ sequential seed queries once demo users exist
+  const [existingStudent, existingUmkm] = await Promise.all([
+    prisma.user.findUnique({
+      where: { email: DEMO_ACCOUNTS.STUDENT.email },
+      select: { id: true, username: true, email: true, role: true, avatarUrl: true },
+    }),
+    prisma.user.findUnique({
+      where: { email: DEMO_ACCOUNTS.UMKM.email },
+      select: { id: true, username: true, email: true, role: true, avatarUrl: true },
+    }),
+  ]);
+
+  if (existingStudent && existingUmkm) {
+    cachedDemoPair = { demoStudent: existingStudent, demoUmkm: existingUmkm };
+    return cachedDemoPair;
+  }
+
   const skills = await ensureSkills();
   const hashedPassword = await bcrypt.hash(DEMO_ACCOUNTS.STUDENT.password, 10);
 
@@ -271,5 +294,6 @@ export async function ensureDemoEnvironment() {
     });
   }
 
-  return { demoStudent, demoUmkm };
+  cachedDemoPair = { demoStudent, demoUmkm };
+  return cachedDemoPair;
 }
