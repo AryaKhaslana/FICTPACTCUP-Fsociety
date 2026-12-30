@@ -74,28 +74,28 @@ export default function SubmitQuestClient({ submission }) {
     <div className="space-y-6">
       <Link
         href="/dashboard-siswa"
-        className="inline-flex items-center gap-2 text-sm text-[#A6A096] hover:text-[#F2F2F0] transition-colors"
+        className="inline-flex items-center gap-2 text-sm text-gray-400 hover:text-white transition-colors"
       >
         <ArrowLeft size={16} />
         <span>Kembali ke Dashboard Siswa</span>
       </Link>
 
-      <section className="bg-[#171614] border border-[#2A2723] p-6 sm:p-8">
-        <div className="flex flex-wrap items-start justify-between gap-4 pb-6 border-b border-[#2A2723]">
+      <section className="bg-[#0F172A] border border-gray-700 rounded-2xl p-6 sm:p-8 shadow-xl">
+        <div className="flex flex-wrap items-start justify-between gap-4 pb-6 border-b border-gray-700">
           <div>
-            <p className="text-sm text-[#A6A096]">
+            <p className="text-sm text-gray-400">
               {companyName} · {categoryName}
             </p>
-            <h1 className="mt-1 font-display text-2xl font-bold text-[#F2F2F0]">
+            <h1 className="mt-1 font-pixel text-lg md:text-2xl font-bold text-white leading-snug">
               {quest?.title}
             </h1>
           </div>
-          <span className="text-lg font-bold text-[#E8A317] tabular-nums">
+          <span className="text-lg font-bold text-[#F59E0B] tabular-nums">
             +{formatXp(rewardXp)}
           </span>
         </div>
 
-        <p className="mt-5 text-sm text-[#D6CFC2] leading-relaxed bg-[#0E0D0C] border border-[#2A2723] p-4">
+        <p className="mt-5 text-sm text-gray-300 leading-relaxed bg-[#11131A] border border-gray-800 rounded-xl p-4">
           {quest?.description}
         </p>
 
@@ -115,7 +115,7 @@ export default function SubmitQuestClient({ submission }) {
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-5">
           <div>
-            <label htmlFor="submit-url" className="block text-sm font-semibold text-[#F2F2F0] mb-2">
+            <label htmlFor="submit-url" className="block text-sm font-semibold text-white mb-2">
               Tautan hasil karya (Google Drive, Figma, atau GitHub)
             </label>
             <input
@@ -125,12 +125,12 @@ export default function SubmitQuestClient({ submission }) {
               placeholder="https://figma.com/file/... atau https://drive.google.com/..."
               value={fileUrl}
               onChange={(e) => setFileUrl(e.target.value)}
-              className="w-full bg-[#0E0D0C] border border-[#2A2723] px-4 py-3 text-sm text-[#F2F2F0] placeholder-[#736E66] focus:border-[#E8A317]"
+              className="w-full bg-[#11131A] border border-gray-700 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-[#F59E0B]"
             />
           </div>
 
           <div>
-            <label htmlFor="submit-note" className="block text-sm font-semibold text-[#F2F2F0] mb-2">
+            <label htmlFor="submit-note" className="block text-sm font-semibold text-white mb-2">
               Catatan untuk UMKM (opsional)
             </label>
             <textarea
@@ -139,21 +139,21 @@ export default function SubmitQuestClient({ submission }) {
               placeholder="Jelaskan secara singkat isi file atau perubahan yang sudah dibuat."
               value={pesanUMKM}
               onChange={(e) => setPesanUMKM(e.target.value)}
-              className="w-full bg-[#0E0D0C] border border-[#2A2723] px-4 py-3 text-sm text-[#F2F2F0] placeholder-[#736E66] focus:border-[#E8A317] resize-none"
+              className="w-full bg-[#11131A] border border-gray-700 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-[#F59E0B] resize-none"
             />
           </div>
 
           <div className="pt-2 flex items-center justify-end gap-3">
             <Link
               href="/dashboard-siswa"
-              className="px-4 py-2.5 text-sm font-medium text-[#A6A096] hover:text-[#F2F2F0]"
+              className="px-4 py-2.5 text-sm font-medium text-gray-400 hover:text-white"
             >
               Batal
             </Link>
             <button
               type="submit"
               disabled={isLoading}
-              className="xp-chamfer bg-[#F2F2F0] text-[#0E0D0C] hover:bg-[#E8A317] disabled:opacity-50 px-6 py-2.5 text-sm font-bold flex items-center gap-2 transition-colors cursor-pointer"
+              className="bg-[#F59E0B] hover:bg-[#D97706] text-black disabled:opacity-50 px-6 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 transition-all shadow-[0_4px_0_0_#996E00] active:translate-y-1 active:shadow-none cursor-pointer"
             >
               <Send size={15} />
               <span>{isLoading ? 'Mengirim...' : 'Kumpulkan Karya'}</span>

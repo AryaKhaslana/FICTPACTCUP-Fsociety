@@ -1,76 +1,69 @@
 import React from 'react';
 import Link from 'next/link';
-import { formatXp, getInitials } from '@/lib/questMedia';
 
 export default function TopKontributorDashboard({ students = [] }) {
-  const list = Array.isArray(students) ? students : [];
-
   return (
-    <section aria-labelledby="top-students-heading" className="w-full flex flex-col gap-3">
-      <div className="flex items-end justify-between gap-4">
+    <div className="w-full flex flex-col gap-4 mt-6 md:mt-8">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h2 id="top-students-heading" className="font-display text-lg font-bold text-[#F2F2F0]">
-            Siswa Paling Aktif
+          <h2 className="text-xl md:text-2xl font-pixellari font-bold text-white flex items-center gap-3">
+            Rekomendasi Siswa Untuk Mu
           </h2>
-          <p className="text-xs text-[#A6A096] mt-0.5">
-            Berdasarkan total XP dan misi terverifikasi di XPACT.
-          </p>
         </div>
+
         <Link
           href="/dashboard-umkm/eksplor-siswa"
-          className="text-xs font-semibold text-[#E8A317] hover:text-[#F2F2F0] shrink-0"
+          className="bg-[#FFB800] hover:bg-[#E6A600] text-black text-sm font-bold py-1.5 px-4 rounded-md transition-all shadow-[0_4px_0_0_#996E00] hover:shadow-[0_2px_0_0_#996E00] hover:translate-y-1 active:translate-y-2 active:shadow-none"
         >
-          Lihat semua siswa
+          Lihat Semua
         </Link>
       </div>
 
-      {list.length === 0 ? (
-        <div className="bg-[#171614] p-6 text-sm text-[#A6A096]">
-          Belum ada data peringkat siswa saat ini.
-        </div>
-      ) : (
-        <div className="bg-[#171614] divide-y divide-[#2A2723]">
-          {list.map((siswa, idx) => (
-            <Link
-              key={siswa.id}
-              href={`/profile/${siswa.id}`}
-              className="flex items-center justify-between gap-4 px-5 py-3.5 hover:bg-[#1E1D1A] transition-colors"
-            >
-              <div className="flex items-center gap-3.5 min-w-0">
-                <span className="w-6 text-xs font-bold text-[#A6A096] tabular-nums">
-                  #{idx + 1}
-                </span>
-                {siswa.avatarUrl ? (
-                  <img
-                    src={siswa.avatarUrl}
-                    alt={siswa.name}
-                    width={36}
-                    height={36}
-                    className="w-9 h-9 object-cover bg-[#23211E] shrink-0"
-                  />
-                ) : (
-                  <span className="w-9 h-9 bg-[#23211E] text-[#E8A317] text-xs font-bold flex items-center justify-center shrink-0">
-                    {getInitials(siswa.name)}
+      <div className="w-full bg-[#11131A] rounded-2xl border border-gray-800 p-6 md:p-8 shadow-[0_0_20px_rgba(0,0,0,0.5)]">
+        {students.length === 0 ? (
+          <p className="text-center text-gray-400 text-sm py-6">
+            Belum ada data siswa yang tersedia saat ini.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {students.map((siswa, index) => (
+              <Link
+                href={`/profile/${siswa.id}`}
+                key={siswa.id}
+                className="group bg-[#1A1D26] border border-gray-800 hover:border-[#F59E0B]/50 rounded-xl p-4 flex flex-col gap-3 transition-all duration-300 cursor-pointer hover:shadow-lg"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="text-gray-500 font-pixel text-sm w-6 text-center group-hover:text-[#F59E0B] transition-colors shrink-0">
+                    #{index + 1}
                   </span>
-                )}
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-[#F2F2F0] truncate">{siswa.name}</p>
-                  <p className="text-xs text-[#A6A096] truncate">{siswa.role}</p>
-                </div>
-              </div>
 
-              <div className="flex items-center gap-5 shrink-0 text-right tabular-nums">
-                <span className="hidden sm:inline text-xs text-[#A6A096]">
-                  {siswa.totalMisi} misi selesai
-                </span>
-                <span className="text-sm font-bold text-[#E8A317]">
-                  {formatXp(siswa.xp)}
-                </span>
-              </div>
-            </Link>
-          ))}
-        </div>
-      )}
-    </section>
+                  <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-gray-600 group-hover:border-[#F59E0B] transition-colors bg-gray-800 shrink-0">
+                    <img
+                      src={siswa.avatarUrl || `https://api.dicebear.com/7.x/adventurer/svg?seed=${siswa.name}`}
+                      alt={siswa.name}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+
+                  <div className="flex flex-col min-w-0 flex-1">
+                    <h3 className="font-bold text-white text-sm md:text-base truncate">{siswa.name}</h3>
+                    <p className="text-[11px] text-gray-400 truncate">{siswa.role || 'Siswa SMK'}</p>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between pt-2 border-t border-gray-800/80">
+                  <span className="text-[11px] text-gray-400 font-medium">
+                    {siswa.totalMisi || 0} Misi Selesai
+                  </span>
+                  <span className="bg-black/50 px-2.5 py-1 rounded-lg font-black text-[#F59E0B] text-xs shadow-inner border border-gray-800 tabular-nums whitespace-nowrap">
+                    +{siswa.xp || 0} XP
+                  </span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

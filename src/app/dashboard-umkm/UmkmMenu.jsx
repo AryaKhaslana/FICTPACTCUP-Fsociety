@@ -9,6 +9,7 @@ export default function UmkmMenu() {
   // State buat buka-tutup modal
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
   
   // Ref buat deteksi klik di luar modal
   const modalRef = useRef(null);
@@ -46,39 +47,42 @@ export default function UmkmMenu() {
     setIsModalOpen(false);
   };
 
-  // Deteksi klik di luar modal
   useEffect(() => {
     const handleOutsideClick = (event) => {
       if (isModalOpen && modalRef.current && !modalRef.current.contains(event.target)) {
         closeModal();
       }
     };
+    const handleKeyDown = (event) => {
+      if (isModalOpen && event.key === "Escape") {
+        closeModal();
+      }
+    };
     document.addEventListener("mousedown", handleOutsideClick);
+    window.addEventListener("keydown", handleKeyDown);
     return () => {
       document.removeEventListener("mousedown", handleOutsideClick);
+      window.removeEventListener("keydown", handleKeyDown);
     };
   }, [isModalOpen]);
 
-  // ================= FUNGSI SUBMIT TERBITKAN MISI =================
   const handleSubmit = async (e) => {
     e.preventDefault();
     setIsLoading(true);
+    setErrorMsg('');
     try {
-      const dataToSubmit = { ...formData, xp: parseInt(formData.xp) };
+      const dataToSubmit = { ...formData, xp: parseInt(formData.xp, 10) };
       
       const res = await fetch('/api/quests', { 
         method: 'POST', 
-        headers: { 
-          'Content-Type': 'application/json'
-        }, 
+        headers: { 'Content-Type': 'application/json' }, 
         body: JSON.stringify(dataToSubmit) 
       });
       
       const dataDariServer = await res.json(); 
       
-      if (res.ok) {
+      if (res.ok && dataDariServer.success !== false) {
         closeModal(); 
-        // Reset form setelah sukses
         setFormData({ 
           title: '', 
           description: '', 
@@ -89,10 +93,10 @@ export default function UmkmMenu() {
         }); 
         router.refresh(); 
       } else { 
-        alert("GAGAL BROSKIE: " + dataDariServer.message); 
+        setErrorMsg(dataDariServer.message || 'Gagal menerbitkan misi.'); 
       }
     } catch (error) { 
-      alert("Koneksi putus broskie! Cek terminal VS Code lu."); 
+      setErrorMsg('Koneksi ke server terputus.'); 
       console.error(error); 
     } finally { 
       setIsLoading(false); 
@@ -123,7 +127,12 @@ export default function UmkmMenu() {
           <div ref={modalRef} className="bg-[#0F1423] border border-gray-700 rounded-3xl w-full max-w-3xl p-8 relative shadow-[0_0_50px_rgba(0,0,0,0.8)] animate-in fade-in zoom-in duration-200">
             
             <button onClick={closeModal} className="absolute top-6 right-6 text-red-500 hover:text-red-400 font-bold text-2xl">X</button>
-            <h2 className="text-center text-white font-bold text-2xl mb-8 tracking-widest font-pixel">Bounty baru</h2>
+            <h2 className="text-center text-white font-bold text-2xl mb-6 tracking-widest font-pixel">Bounty baru</h2>
+            {errorMsg && (
+              <div role="alert" className="mb-4 rounded-xl bg-red-950/60 border border-red-500/40 px-4 py-2.5 text-xs font-semibold text-red-300 text-center">
+                {errorMsg}
+              </div>
+            )}
             
             <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-8">
               

@@ -24,11 +24,11 @@ export function getQuestCoverImage(quest = {}) {
   if (haystack.includes('video') || haystack.includes('reels') || haystack.includes('bakso') || haystack.includes('mie')) {
     return LOCAL_COVERS.bakso;
   }
+  if (haystack.includes('kopi') || haystack.includes('cold brew') || haystack.includes('brew') || haystack.includes('kopium') || haystack.includes('kafe')) {
+    return LOCAL_COVERS.kopi;
+  }
   if (haystack.includes('nasgor') || haystack.includes('nasi') || haystack.includes('gerobak') || haystack.includes('warung') || haystack.includes('kemasan') || haystack.includes('stiker')) {
     return LOCAL_COVERS.nasgor;
-  }
-  if (haystack.includes('kopi') || haystack.includes('kopium') || haystack.includes('kafe') || haystack.includes('menu')) {
-    return LOCAL_COVERS.kopi;
   }
   return LOCAL_COVERS.fallback;
 }

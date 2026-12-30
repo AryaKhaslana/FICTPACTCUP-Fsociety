@@ -40,7 +40,7 @@ export default async function SubmitQuestPage({ params }) {
   }
 
   return (
-    <div className="min-h-dvh bg-[#0E0D0C] text-[#F2F2F0] pb-24">
+    <div className="min-h-screen bg-[#000010] text-white font-poppins pb-24">
       <Navbar user={user} />
       <main className="mx-auto max-w-[840px] px-4 sm:px-6 pt-8">
         <SubmitQuestClient submission={submission} />

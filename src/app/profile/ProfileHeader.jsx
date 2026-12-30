@@ -4,8 +4,8 @@ import React from 'react';
 import { Star } from 'lucide-react'; // 👈 Download udah dihapus
 import Link from 'next/link'; // 👈 Tambahin ini buat fungsi pindah halaman
 
-// 🔥 TANGKEP PROPS 'rank', 'coverUrl', dan 'isOwner' DI SINI 🔥
-export default function ProfileHeader({ nama, xp, level, rank, badge = 0, avatarUrl, coverUrl, isOwner = true }) {
+// 🔥 TANGKEP PROPS 'rank' dan 'coverUrl' DI SINI 🔥
+export default function ProfileHeader({ nama, xp, level, rank, badge = 0, avatarUrl, coverUrl }) {
   
   const finalAvatar = avatarUrl || `https://api.dicebear.com/7.x/pixel-art/svg?seed=${nama}&backgroundColor=transparent`;
   const finalCover = coverUrl || "/banner.png"; // 👈 Kalo gada cover, baru pake default
@@ -34,7 +34,7 @@ export default function ProfileHeader({ nama, xp, level, rank, badge = 0, avatar
           src={finalCover} 
           alt="Banner Profile" 
           className="w-full h-full object-cover opacity-80"
-          onError={(e) => { e.target.src = 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&q=80&w=1000'; }}
+          onError={(e) => { e.target.src = '/photos/kopium-cafe.jpg'; }}
         />
         <div className="absolute bottom-0 left-0 w-full h-32 bg-gradient-to-t from-[#0A0D1A] via-[#0A0D1A]/80 to-transparent"></div>
       </div>
@@ -112,26 +112,22 @@ export default function ProfileHeader({ nama, xp, level, rank, badge = 0, avatar
             </div>
             
             {/* 🔥 Tombol Edit Profile (Desktop) 🔥 */}
-            {isOwner && (
-              <Link 
-                href="/settings"
-                className="hidden lg:flex absolute top-6 right-10 items-center justify-center gap-2 bg-[#F59E0B] hover:bg-[#D97706] text-black font-bold py-2 px-6 rounded-xl transition-all shadow-[0_4px_0_rgb(180,83,9)] hover:shadow-[0_2px_0_rgb(180,83,9)] hover:translate-y-[2px] active:translate-y-[4px] active:shadow-none"
-              >
-                <span>✏️</span> Edit Profile
-              </Link>
-            )}
+            <Link 
+              href="/settings" // 👈 Sesuaikan URL halaman setting lu
+              className="hidden lg:flex absolute top-6 right-10 items-center justify-center gap-2 bg-[#F59E0B] hover:bg-[#D97706] text-black font-bold py-2 px-6 rounded-xl transition-all shadow-[0_4px_0_rgb(180,83,9)] hover:shadow-[0_2px_0_rgb(180,83,9)] hover:translate-y-[2px] active:translate-y-[4px] active:shadow-none"
+            >
+              <span>✏️</span> Edit Profile
+            </Link>
 
         </div>
         
         {/* 🔥 Tombol Edit Profile (Mobile) 🔥 */}
-        {isOwner && (
-          <Link 
-            href="/settings"
-            className="flex lg:hidden w-full mt-6 items-center justify-center gap-2 bg-[#F59E0B] hover:bg-[#D97706] text-black font-bold py-3 px-6 rounded-xl transition-all shadow-[0_4px_0_rgb(180,83,9)] hover:shadow-[0_2px_0_rgb(180,83,9)] hover:translate-y-[2px] active:translate-y-[4px] active:shadow-none"
-          >
-            <span>✏️</span> Edit Profile
-          </Link>
-        )}
+        <Link 
+          href="/settings" // 👈 Sesuaikan URL halaman setting lu
+          className="flex lg:hidden w-full mt-6 items-center justify-center gap-2 bg-[#F59E0B] hover:bg-[#D97706] text-black font-bold py-3 px-6 rounded-xl transition-all shadow-[0_4px_0_rgb(180,83,9)] hover:shadow-[0_2px_0_rgb(180,83,9)] hover:translate-y-[2px] active:translate-y-[4px] active:shadow-none"
+        >
+          <span>✏️</span> Edit Profile
+        </Link>
 
       </div>
     </div>

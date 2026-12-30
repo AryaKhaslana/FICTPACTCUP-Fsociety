@@ -1,6 +1,7 @@
 import React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import DemoQuickButtons from '../DemoQuickButtons';
 
 export default function HeroSection() {
   return (
@@ -44,12 +45,19 @@ export default function HeroSection() {
         </p>
 
         {/* 🔥 ANIMASI 3: TOMBOL 🔥 */}
-       <Link 
+        <Link 
           href="/login"
           className="inline-block text-center mt-2 md:mt-2 px-10 py-3 md:py-4 bg-[#FFB800] hover:bg-[#E6A600] text-black font-pixellari text-base md:text-lg rounded-xl transition-all duration-300 transform hover:scale-105 shadow-[0_4px_0_0_#996E00,0_0_20px_rgba(255,184,0,0.5)] hover:shadow-[0_2px_0_0_#996E00,0_0_30px_rgba(255,184,0,0.8)] hover:translate-y-1 active:translate-y-2 active:shadow-none uppercase tracking-wider"
         >
           Mulai
         </Link>
+
+        <div className="mt-1 flex flex-col items-center gap-2">
+          <span className="text-[11px] uppercase tracking-widest text-gray-200/90 font-semibold drop-shadow">
+            Atau coba langsung tanpa daftar
+          </span>
+          <DemoQuickButtons studentLabel="Demo Siswa" umkmLabel="Demo UMKM" />
+        </div>
 
       </div>
     </section>

@@ -18,19 +18,14 @@ const HeroSection = () => {
       />
       {/* Gradient untuk memastikan teks terbaca jelas */}
       <div className="absolute inset-0 z-0 bg-gradient-to-r from-[#020617] via-[#020617]/40 md:via-[#020617]/20 to-transparent" />
-
-      <style>
-        {`@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Plus+Jakarta+Sans:wght@400;600;800&display=swap');`}
-      </style>
       
       <div className="relative z-10 max-w-4xl mt-12 md:mt-0">
-        <h1 className="text-3xl md:text-5xl font-black text-white mb-6 tracking-tight uppercase shadow-black" 
-            style={{ fontFamily: "'Press Start 2P', cursive", lineHeight: '1.4', textShadow: '4px 4px 0px rgba(0,0,0,0.5)' }}>
+        <h1 className="font-pixel text-2xl md:text-4xl font-black text-white mb-6 tracking-tight uppercase shadow-black" 
+            style={{ lineHeight: '1.5', textShadow: '4px 4px 0px rgba(0,0,0,0.5)' }}>
           Posting Misi.<br className="hidden md:block"/>
           <span className="text-[#f59e0b] block md:inline md:mt-0 mt-2">Dapat Hasil Nyata.</span>
         </h1>
-        <p className="text-sm md:text-base text-gray-200 mb-8 max-w-2xl font-medium drop-shadow-md leading-relaxed"
-           style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+        <p className="text-sm md:text-base text-gray-200 mb-8 max-w-2xl font-medium drop-shadow-md leading-relaxed font-poppins">
           Punya masalah desain logo, bikin web, atau urus sosmed? Serahkan pada talenta muda terbaik kami. Gratis dan ber-impact!
         </p>
         
@@ -48,20 +43,19 @@ const HeroSection = () => {
 
 
 const SuccessStory = () => {
-  // 🔥 DUMMY DATA UDAH BANG SEPUH UPDATE BIAR GAK KEMBAR TIGA! 🔥
   const stories = [
     { 
       id: 1, 
       title: 'Nasgor Mas Ambas', 
       quest: '12 Quest selesai', 
-      img: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&q=80&w=600',
+      img: '/photos/kuliner-umkm.jpg',
       avatar: 'https://api.dicebear.com/7.x/initials/svg?seed=NA&backgroundColor=f97316'
     },
     { 
       id: 2, 
       title: 'Kedai Kopi Galagher', 
       quest: '8 Quest selesai', 
-      img: 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&q=80&w=600',
+      img: '/photos/kopium-cafe.jpg',
       avatar: 'https://api.dicebear.com/7.x/initials/svg?seed=KN&backgroundColor=f97316'
     },
     { 

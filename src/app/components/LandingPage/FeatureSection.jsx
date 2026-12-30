@@ -8,35 +8,84 @@ import Link from 'next/link';
 // @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
 
 export default function FeatureSection() {
-  // 🔥 1. Tambahin State untuk melacak kategori yang aktif (Default: "Popular")
   const [activeCategory, setActiveCategory] = useState("Popular");
+  const [searchQuery, setSearchQuery] = useState("");
 
-  const data = [
+  const allQuests = [
     {
-      title: "Bikin Logo Warkop Makmur",
-      description: "Bantu kami membuat logo dengan nuansa vintage dan modern.",
-      company: "Haji makmur, bakso solo",
+      title: "Desain Logo & Kemasan Kopium",
+      description: "Bantu kami membuat identitas visual dan label cup dengan nuansa hangat dan modern.",
+      company: "Kedai Kopi Kopium",
       categories: ["UI/UX", "Design"],
+      group: "Design UI/UX",
       xp: "500",
       stars: 3,
+      image: "/photos/kopium-cafe.jpg"
+    },
+    {
+      title: "Website Menu Ayam Geprek Noelle",
+      description: "Buat landing page menu lengkap beserta tombol pesan WhatsApp yang ramah HP.",
+      company: "Ayam Geprek Noelle",
+      categories: ["Web", "Design"],
+      group: "Web Dev",
+      xp: "1500",
+      stars: 4,
       image: "/ayam-geprek.jpg"
     },
     {
-      title: "Bikin Web design Ayam geprek",
-      description: "Bantu kami membuat design website dengan nuansa vintage dan modern.",
-      company: "Pak Budi, ayam geprek",
-      categories: ["Web", "Design"],
-      xp: "1500",
+      title: "Rebranding Stiker Gerobak Nasgor",
+      description: "Perbarui visual gerobak dan daftar menu agar lebih menarik perhatian pelanggan muda.",
+      company: "Nasgor Mas Ambas",
+      categories: ["Design", "Branding"],
+      group: "Design UI/UX",
+      xp: "750",
+      stars: 3,
+      image: "/photos/kuliner-umkm.jpg"
+    },
+    {
+      title: "Video Reels Promo Bakso Solo",
+      description: "Edit video vertikal 30 detik dari footage dapur untuk kebutuhan Instagram Reels.",
+      company: "Bakso Solo Haji Makmur",
+      categories: ["Editing", "Video"],
+      group: "Popular",
+      xp: "1000",
       stars: 4,
-      image: "https://images.unsplash.com/photo-1626082927389-6cd097cdc6ec?auto=format&fit=crop&w=600&q=80"
+      image: "/photos/video-craft.jpg"
+    },
+    {
+      title: "Katalog Digital Sablon Studio",
+      description: "Rancang tampilan katalog produk sablon dan estimasi harga berbasis web.",
+      company: "Sablon Karya SMK",
+      categories: ["Web", "UI/UX"],
+      group: "Web Dev",
+      xp: "2000",
+      stars: 5,
+      image: "/photos/smk-studio.jpg"
+    },
+    {
+      title: "Banner Promo Akhir Pekan Kafe",
+      description: "Siapkan 3 desain feed Instagram dan banner kasir untuk promo paket kopi sore.",
+      company: "Kedai Kopi Galagher",
+      categories: ["Design", "Social"],
+      group: "Design UI/UX",
+      xp: "500",
+      stars: 3,
+      image: "/photos/kopium-cafe.jpg"
     }
   ];
 
-  // Duplikasi data agar menjadi 6 item seperti di foto
-  const allQuests = [...data, ...data, ...data].slice(0, 6);
-
-  // Kategori yang tersedia
   const filterCategories = ["Popular", "Design UI/UX", "Web Dev"];
+
+  const filteredQuests = allQuests.filter((q) => {
+    const matchCategory = activeCategory === "Popular" || q.group === activeCategory;
+    const term = searchQuery.trim().toLowerCase();
+    const matchSearch =
+      !term ||
+      q.title.toLowerCase().includes(term) ||
+      q.company.toLowerCase().includes(term) ||
+      q.description.toLowerCase().includes(term);
+    return matchCategory && matchSearch;
+  });
 
   return (
     <div className="min-h-screen bg-[#020617] text-white px-4 py-16 font-sans">
@@ -62,6 +111,8 @@ export default function FeatureSection() {
             <input 
               type="text" 
               placeholder="Search..." 
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
               className="bg-transparent border border-[#F59E0B] rounded-full pl-11 pr-6 py-2.5 text-sm w-64 focus:outline-none focus:border-[#F59E0B] focus:ring-1 focus:ring-[#F59E0B] transition-all"
             />
           </div>
@@ -86,15 +137,21 @@ export default function FeatureSection() {
 
         {/* Cards Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 mb-16">
-          {allQuests.map((quest, idx) => (
-            <QuestCard key={idx} {...quest} />
-          ))}
+          {filteredQuests.length > 0 ? (
+            filteredQuests.map((quest, idx) => (
+              <QuestCard key={idx} {...quest} />
+            ))
+          ) : (
+            <div className="col-span-full text-center py-12 text-gray-400">
+              Misi tidak ditemukan untuk kata kunci tersebut.
+            </div>
+          )}
         </div>
 
         {/* Footer Button */}
         <div className="flex justify-center">
           <Link 
-            href="/login" 
+            href="/quest" 
             className="bg-[#F59E0B] text-xl hover:bg-[#D97706] text-[#020617] font-pixellari py-3.5 px-10 rounded-xl flex items-center gap-3 transition-transform active:scale-95 shadow-lg shadow-[#F59E0B]/20"
           >
             Jelajahi selengkapnya 

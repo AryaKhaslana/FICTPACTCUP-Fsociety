@@ -2,7 +2,7 @@ export const dynamic = 'force-dynamic';
 
 import React from 'react';
 import { getSessionUser } from '@/lib/auth';
-import { sessionToNavUser, getOpenQuestsSafe } from '@/lib/dataService';
+import { getOpenQuestsSafe, sessionToNavUser } from '@/lib/dataService';
 import Navbar from '../components/Navbar';
 import QuestListClient from './QuestListClient';
 
@@ -12,42 +12,30 @@ export const metadata = {
 
 export default async function QuestBoardPage({ searchParams }) {
   const resolvedSearchParams = await searchParams;
-  const initialSearch = resolvedSearchParams?.search || '';
-  const [session, rawQuests] = await Promise.all([
-    getSessionUser(),
-    getOpenQuestsSafe(40),
-  ]);
-  const userData = sessionToNavUser(session);
+  const initialSearch = typeof resolvedSearchParams?.search === 'string' ? resolvedSearchParams.search : '';
 
-  const quests = rawQuests.map((q) => ({
-    id: q.id,
-    title: q.title,
-    description: q.description,
-    company: q.creator?.username || 'Mitra UMKM',
-    lokasi: q.creator?.lokasi || 'Indonesia',
-    category: q.category?.name || 'Desain Grafis',
-    rewardXp: q.rewardXp || 500,
-    status: q.status,
-    createdAt: q.createdAt ? new Date(q.createdAt).toISOString() : null,
-  }));
+  const [session, allQuests] = await Promise.all([
+    getSessionUser(),
+    getOpenQuestsSafe(48),
+  ]);
+
+  const navUser = sessionToNavUser(session);
 
   return (
-    <div className="min-h-screen bg-[#0E0D0C] text-[#F2F2F0] pb-24">
-      <Navbar user={userData} />
+    <div className="min-h-screen bg-[#000010] text-white font-poppins pb-24">
+      <Navbar user={navUser} />
 
-      <main className="mx-auto max-w-[1200px] px-4 sm:px-6 pt-8">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
-          <div>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#F2F2F0]">
-              Papan Misi
-            </h1>
-            <p className="mt-1 text-sm text-[#A6A096]">
-              {quests.length} misi UMKM lokal terbuka dan siap dikerjakan siswa SMK.
-            </p>
-          </div>
+      <main className={`max-w-6xl mx-auto px-4 md:px-6 ${navUser ? 'pt-8 md:pt-16' : 'pt-28 md:pt-32'}`}>
+        <div className="text-center mb-12 px-2">
+          <h1 className="text-3xl md:text-5xl font-pixel text-white mb-4 md:mb-6 tracking-widest drop-shadow-md uppercase">
+            Papan misi
+          </h1>
+          <p className="text-gray-300 text-sm md:text-base font-medium max-w-lg mx-auto">
+            Pilih misimu, bantu UMKM lokal, dan kumpulkan XP!
+          </p>
         </div>
 
-        <QuestListClient initialQuests={quests} initialSearch={initialSearch} />
+        <QuestListClient initialQuests={allQuests} initialSearch={initialSearch} />
       </main>
     </div>
   );

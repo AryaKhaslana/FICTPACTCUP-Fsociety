@@ -1,40 +1,26 @@
-'use client';
+"use client";
 
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft } from 'lucide-react';
+import DemoQuickButtons from '@/app/components/DemoQuickButtons';
 import { getQuestCoverImage, formatXp } from '@/lib/questMedia';
 
-export default function QuestDetailClient({ quest, userRole = null }) {
+export default function QuestDetailClient({ quest, currentUser = null }) {
   const router = useRouter();
   const [isAccepting, setIsAccepting] = useState(false);
-  const [feedbackMsg, setFeedbackMsg] = useState(null);
+  const [feedback, setFeedback] = useState(null);
 
-  const isGuest = !userRole;
-  const isUmkm = userRole === 'UMKM';
-  const isOpen = quest.status === 'OPEN';
-  const cover = getQuestCoverImage(quest);
+  const companyName = quest.company || quest.creator?.username || 'UMKM Lokal';
+  const categoryName = typeof quest.category === 'string' ? quest.category : quest.category?.name || 'Umum';
+  const rewardXp = quest.rewardXp || quest.xp || 500;
+  const isStudent = currentUser?.role === 'STUDENT';
+  const isUmkm = currentUser?.role === 'UMKM';
 
-  const handleAcceptQuest = async () => {
+  const handleTerimaQuest = async () => {
     setIsAccepting(true);
-    setFeedbackMsg(null);
-
+    setFeedback(null);
     try {
-      // If guest clicks the quick-accept button, start Demo Student session first then accept!
-      if (isGuest) {
-        const demoRes = await fetch('/api/auth/demo', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ role: 'STUDENT' }),
-        });
-        if (!demoRes.ok) {
-          setFeedbackMsg({ type: 'error', text: 'Gagal memulai sesi Demo Siswa.' });
-          setIsAccepting(false);
-          return;
-        }
-      }
-
       const response = await fetch('/api/quests/accept', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -44,127 +30,144 @@ export default function QuestDetailClient({ quest, userRole = null }) {
       const data = await response.json();
 
       if (response.ok && data.success) {
-        setFeedbackMsg({
-          type: 'success',
-          text: 'Misi berhasil diambil. Mengarahkan ke Beranda Siswa...',
-        });
+        setFeedback({ type: 'success', text: `Misi "${quest.title}" berhasil diambil! Mengalihkan ke dashboard...` });
         setTimeout(() => {
-          window.location.href = '/dashboard-siswa';
+          router.push('/dashboard-siswa');
+          router.refresh();
         }, 700);
       } else {
-        setFeedbackMsg({
-          type: 'error',
-          text: data.message || 'Gagal mengambil misi.',
-        });
-        router.refresh();
+        setFeedback({ type: 'error', text: data.message || 'Gagal mengambil misi.' });
       }
     } catch {
-      setFeedbackMsg({
-        type: 'error',
-        text: 'Koneksi ke server terputus. Coba ulangi beberapa saat lagi.',
-      });
+      setFeedback({ type: 'error', text: 'Koneksi ke server terputus.' });
     } finally {
       setIsAccepting(false);
     }
   };
 
   return (
-    <div className="w-full flex flex-col gap-6">
-      <Link
-        href="/quest"
-        className="inline-flex items-center gap-2 text-sm text-[#A6A096] hover:text-[#F2F2F0] transition-colors w-max"
-      >
-        <ArrowLeft size={16} />
-        <span>Kembali ke Papan Misi</span>
-      </Link>
-
-      {/* Object Header Card (taste-skill app detail pattern) */}
-      <header className="bg-[#171614] p-5 sm:p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
-        <div className="flex items-center gap-4 min-w-0">
-          <div className="w-16 h-20 bg-[#23211E] shrink-0 overflow-hidden">
-            <img src={cover} alt={quest.title} className="w-full h-full object-cover" />
+    <div className="flex justify-center items-center mt-4">
+      <div className="bg-[#1A233A] border-4 border-[#F59E0B] rounded-3xl p-6 md:p-10 w-full max-w-4xl relative shadow-[0_0_40px_rgba(245,158,11,0.15)]">
+        {/* Header: Nama UMKM & XP */}
+        <div className="flex flex-wrap justify-between items-center gap-4 mb-8">
+          <div className="flex items-center gap-4">
+            <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center overflow-hidden border-2 border-gray-400 shrink-0">
+              <img
+                src={getQuestCoverImage(quest)}
+                alt={companyName}
+                className="w-full h-full object-cover"
+              />
+            </div>
+            <div>
+              <span className="text-white font-bold text-lg md:text-xl tracking-wide block">
+                {companyName}
+              </span>
+              <span className="text-xs text-[#F59E0B] font-semibold uppercase tracking-wider">
+                {categoryName}
+              </span>
+            </div>
           </div>
-          <div className="min-w-0">
-            <h1 className="font-display text-xl sm:text-2xl font-bold text-[#F2F2F0] leading-snug">
-              {quest.title}
-            </h1>
-            <p className="mt-1 text-sm text-[#A6A096]">
-              {quest.company} · {quest.lokasi} · {quest.categoryName}
-            </p>
-            <p className="mt-1 text-xs font-semibold tabular-nums text-[#E8A317]">
-              Hadiah +{formatXp(quest.rewardXp)} · Status:{' '}
-              {isOpen ? 'Terbuka' : quest.status === 'IN_PROGRESS' ? 'Sedang dikerjakan' : 'Selesai'}
-            </p>
-          </div>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-3 shrink-0">
-          {isUmkm ? (
-            <Link
-              href="/dashboard-umkm/quest"
-              className="xp-chamfer bg-[#23211E] text-[#F2F2F0] hover:bg-[#322F2A] px-5 py-2.5 text-sm font-semibold"
-            >
-              Kelola di Dashboard UMKM
-            </Link>
-          ) : isOpen ? (
-            <button
-              type="button"
-              onClick={handleAcceptQuest}
-              disabled={isAccepting}
-              className="xp-chamfer bg-[#F2F2F0] text-[#0E0D0C] hover:bg-[#E8A317] disabled:opacity-60 px-6 py-3 text-sm font-bold transition-colors cursor-pointer"
-            >
-              {isAccepting
-                ? 'Memproses...'
-                : isGuest
-                  ? 'Ambil Misi (Masuk Demo Siswa)'
-                  : 'Ambil Misi Ini'}
-            </button>
-          ) : (
-            <span className="px-4 py-2 bg-[#23211E] text-xs font-semibold text-[#A6A096]">
-              Misi tidak lagi terbuka
+          <div className="flex items-center gap-3">
+            <img src="/coin.png" alt="XP" className="w-9 h-9 md:w-11 md:h-11 object-contain" />
+            <span className="text-xl md:text-3xl font-pixel text-white drop-shadow-md tabular-nums">
+              +{formatXp(rewardXp)}
             </span>
-          )}
+          </div>
         </div>
-      </header>
 
-      {feedbackMsg && (
-        <div
-          role={feedbackMsg.type === 'error' ? 'alert' : 'status'}
-          className={`p-4 text-sm font-medium ${
-            feedbackMsg.type === 'success'
-              ? 'bg-[#192820] text-[#6EE7B7]'
-              : 'bg-[#2B1717] text-[#FCA5A5]'
-          }`}
-        >
-          {feedbackMsg.text}
+        {/* Cover foto misi (4:3 aman) */}
+        <div className="w-full max-w-xl mx-auto aspect-[4/3] rounded-2xl overflow-hidden border border-gray-700 mb-8 bg-[#0F172A]">
+          <img
+            src={getQuestCoverImage(quest)}
+            alt={quest.title}
+            className="w-full h-full object-cover"
+          />
         </div>
-      )}
 
-      {/* Clean 6-column detail grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-6 gap-5">
-        <section className="lg:col-span-4 bg-[#171614] p-6">
-          <h2 className="font-display text-base font-bold text-[#F2F2F0]">Brief Pekerjaan</h2>
-          <p className="mt-3 text-base text-[#D6CFC2] leading-relaxed whitespace-pre-line">
-            {quest.description}
+        {/* Judul Misi */}
+        <div className="text-center mb-6 px-2">
+          <h1 className="text-2xl md:text-4xl font-pixel text-white leading-snug drop-shadow-lg">
+            {quest.title}
+          </h1>
+        </div>
+
+        {/* Deskripsi */}
+        <div className="text-center mb-8 px-2 md:px-10">
+          <p className="text-gray-300 text-sm md:text-base leading-relaxed">
+            {quest.description || 'Deskripsi misi belum ditambahkan oleh pembuat misi.'}
           </p>
-        </section>
+        </div>
 
-        <aside className="lg:col-span-2 bg-[#171614] p-6 flex flex-col gap-5">
-          <div>
-            <h2 className="font-display text-base font-bold text-[#F2F2F0]">Ketentuan Pengumpulan</h2>
-            <ul className="mt-3 space-y-2.5 text-sm text-[#A6A096] leading-relaxed">
-              <li>Bidang utama: {quest.categoryName}.</li>
-              <li>Kirim tautan publik (Figma, GitHub, atau Google Drive) dari halaman Beranda Siswa.</li>
-              <li>XP diberikan otomatis setelah pemilik UMKM menyetujui hasil Anda.</li>
+        {feedback && (
+          <div
+            role="alert"
+            className={`mb-6 rounded-xl px-4 py-3 text-sm font-semibold text-center border ${
+              feedback.type === 'success'
+                ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300'
+                : 'bg-red-950/60 border-red-500/40 text-red-300'
+            }`}
+          >
+            {feedback.text}
+          </div>
+        )}
+
+        {/* Syarat & Tombol */}
+        <div className="flex flex-col md:flex-row justify-between items-end gap-8 border-t border-gray-700 pt-8">
+          <div className="flex-1 w-full text-sm text-gray-300">
+            <h3 className="text-white font-bold text-base mb-3">Syarat & Ketentuan (Requirements):</h3>
+            <ul className="list-disc pl-5 space-y-2">
+              <li>Skill yang Dibutuhkan: Sesuai kategori misi ({categoryName}).</li>
+              <li>Batas Waktu (Deadline): 3 hari setelah misi diambil.</li>
+              <li>Format Pengumpulan: Tautan Google Drive, Figma, atau GitHub.</li>
             </ul>
           </div>
 
-          <div className="pt-4 border-t border-[#2A2723]">
-            <p className="text-xs text-[#A6A096]">Pemilik Misi</p>
-            <p className="mt-1 text-sm font-semibold text-[#F2F2F0]">{quest.company}</p>
-            <p className="text-xs text-[#A6A096] mt-0.5">{quest.kategoriBisnis} · {quest.lokasi}</p>
+          <div className="flex flex-col gap-3 w-full md:w-[240px] shrink-0">
+            <Link href="/quest" className="w-full">
+              <button
+                type="button"
+                className="w-full bg-[#E11D48] hover:bg-[#BE123C] text-white font-bold font-poppins py-3 px-6 rounded-xl transition-all border-b-4 border-r-4 border-black active:translate-y-1 active:translate-x-1 active:border-0 text-center cursor-pointer"
+              >
+                KELUAR
+              </button>
+            </Link>
+
+            {isStudent ? (
+              <button
+                type="button"
+                onClick={handleTerimaQuest}
+                disabled={isAccepting}
+                className={`w-full font-bold font-poppins py-3 px-6 rounded-xl transition-all border-b-4 border-r-4 border-black active:translate-y-1 active:translate-x-1 active:border-0 cursor-pointer ${
+                  isAccepting ? 'bg-gray-500 text-gray-300' : 'bg-[#F59E0B] hover:bg-[#D97706] text-black'
+                }`}
+              >
+                {isAccepting ? 'MENGAMBIL...' : 'TERIMA QUEST'}
+              </button>
+            ) : isUmkm ? (
+              <Link href="/dashboard-umkm/quest" className="w-full">
+                <button
+                  type="button"
+                  className="w-full bg-[#3B82F6] hover:bg-blue-600 text-white font-bold py-3 px-6 rounded-xl border-b-4 border-r-4 border-black cursor-pointer"
+                >
+                  KELOLA MISI UMKM
+                </button>
+              </Link>
+            ) : (
+              <div className="flex flex-col gap-2">
+                <Link href="/login" className="w-full">
+                  <button
+                    type="button"
+                    className="w-full bg-[#F59E0B] hover:bg-[#D97706] text-black font-bold py-3 px-6 rounded-xl border-b-4 border-r-4 border-black cursor-pointer"
+                  >
+                    LOGIN UNTUK AMBIL
+                  </button>
+                </Link>
+                <DemoQuickButtons layout="stack" studentLabel="Coba Demo Siswa" umkmLabel="Coba Demo UMKM" />
+              </div>
+            )}
           </div>
-        </aside>
+        </div>
       </div>
     </div>
   );

@@ -1,8 +1,18 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { X } from 'lucide-react';
 import Link from 'next/link'; 
+import { getQuestCoverImage } from '@/lib/questMedia';
 
-export default function ActiveMissionsModal({ isOpen, onClose, semuaMisi = [], onOpenSubmit = null }) {
+export default function ActiveMissionsModal({ isOpen, onClose, semuaMisi = [] }) {
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   return (
@@ -31,8 +41,8 @@ export default function ActiveMissionsModal({ isOpen, onClose, semuaMisi = [], o
           {/* 🔥 2. LOGIKA KOSONG SEKARANG PAKE `semuaMisi` 🔥 */}
           {semuaMisi.length === 0 ? (
             <div className="text-center text-gray-500 py-10">
-              <p>Belum ada misi yang sedang kamu kerjakan broskie.</p>
-              <p className="text-sm mt-2">Buruan ambil misi di papan utama!</p>
+              <p>Belum ada misi yang sedang kamu kerjakan.</p>
+              <p className="text-sm mt-2">Ambil misi baru di papan utama untuk mulai mengumpulkan XP.</p>
             </div>
           ) : (
             /* 🔥 3. LOOPING DATA SEKARANG PAKE `semuaMisi` 🔥 */
@@ -62,19 +72,12 @@ export default function ActiveMissionsModal({ isOpen, onClose, semuaMisi = [], o
                         {mission.status === 'REJECTED' ? 'BUTUH REVISI BOS!' : 'SEDANG DIKERJAKAN'}
                       </span>
                     </div>
-                    {/* Tombol Kumpulkan - Langsung buka form kumpulkan modal */}
-                    <button 
-                      onClick={() => {
-                        if (onOpenSubmit) {
-                          onOpenSubmit(mission);
-                        } else {
-                          onClose();
-                        }
-                      }}
-                      className="bg-[#F59E0B] hover:bg-[#D97706] text-[#000010] font-black text-sm px-6 py-2.5 rounded-xl transition-all shadow-[0_4px_0_rgb(180,83,9)] hover:shadow-[0_2px_0_rgb(180,83,9)] hover:translate-y-[2px] active:translate-y-[4px] active:shadow-none w-max uppercase tracking-wide cursor-pointer"
-                    >
-                      Kumpulkan
-                    </button>
+                    {/* Tombol Kumpulkan - Nanti arahin ke halaman upload file lu */}
+                    <Link href={`/dashboard-siswa/submit/${mission.questId}`} onClick={onClose}>
+                      <button className="bg-[#F59E0B] hover:bg-[#D97706] text-[#000010] font-black text-sm px-6 py-2.5 rounded-xl transition-all shadow-[0_4px_0_rgb(180,83,9)] hover:shadow-[0_2px_0_rgb(180,83,9)] hover:translate-y-[2px] active:translate-y-[4px] active:shadow-none w-max uppercase tracking-wide">
+                        Kumpulkan
+                      </button>
+                    </Link>
                   </div>
                 </div>
 
@@ -82,8 +85,8 @@ export default function ActiveMissionsModal({ isOpen, onClose, semuaMisi = [], o
                   <div className="absolute inset-0 bg-gradient-to-t md:bg-gradient-to-r from-[#111522] via-[#111522]/50 to-transparent z-10"></div>
                   {/* Foto default atau foto dari DB kalau ada */}
                   <img 
-                    src={mission.quest?.imageUrl || "https://images.unsplash.com/photo-1552611052-33e04de081de?auto=format&fit=crop&q=80&w=800"} 
-                    alt="Thumbnail Misi" 
+                    src={getQuestCoverImage(mission.quest)} 
+                    alt={mission.quest?.title || "Thumbnail Misi"} 
                     className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
                   />
                 </div>

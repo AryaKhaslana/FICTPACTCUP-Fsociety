@@ -1,18 +1,31 @@
-'use client';
+"use client";
 
 import React, { useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+// 🔥 1. IMPORT SAKLAR SAKTI
+import ThemeToggle from '../components/ThemeToggle'; 
 
 export default function RegisterPage() {
-  const [role, setRole] = useState('STUDENT');
+  // State Role
+  const [role, setRole] = useState('STUDENT'); // Default: SISWA
+  
+  // State untuk Form SISWA
   const [nama, setNama] = useState('');
+  
+  // State untuk Form UMKM
   const [namaBisnis, setNamaBisnis] = useState('');
-  const [kategoriBisnis, setKategoriBisnis] = useState('F&B');
+  const [kategoriBisnis, setKategoriBisnis] = useState('');
   const [lokasi, setLokasi] = useState('');
+  
+  // State Umum (Dipakai dua-duanya)
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  
   const [errorMsg, setErrorMsg] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const router = useRouter();
 
   const handleRegister = async (e) => {
     e.preventDefault();
@@ -20,10 +33,9 @@ export default function RegisterPage() {
     setErrorMsg('');
 
     try {
-      const payload =
-        role === 'STUDENT'
-          ? { nama, email, password, role }
-          : { namaBisnis, kategoriBisnis, lokasi, email, password, role };
+      const payload = role === 'STUDENT' 
+        ? { nama, email, password, role } 
+        : { namaBisnis, kategoriBisnis, lokasi, email, password, role };
 
       const response = await fetch('/api/auth/register', {
         method: 'POST',
@@ -34,184 +46,173 @@ export default function RegisterPage() {
       const data = await response.json();
 
       if (response.ok && data.success) {
-        window.location.href = role === 'UMKM' ? '/dashboard-umkm' : '/dashboard-siswa';
+        router.push('/login');
       } else {
-        setErrorMsg(data.message || 'Pendaftaran gagal. Periksa kembali isian Anda.');
+        setErrorMsg(data.message || 'Gagal mendaftar. Periksa kembali data yang diisi.');
       }
-    } catch {
-      setErrorMsg('Gagal terhubung ke server. Periksa koneksi Anda.');
+    } catch (error) {
+      console.error('Error register:', error);
+      setErrorMsg('Koneksi ke server bermasalah. Silakan coba lagi.');
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <main className="min-h-dvh bg-[#0E0D0C] text-[#F2F2F0] flex flex-col justify-between px-4 sm:px-8 py-8">
-      <div className="mx-auto w-full max-w-[1120px] flex items-center justify-between">
-        <Link href="/" className="flex items-center gap-2.5 text-[#F2F2F0] hover:text-[#E8A317] transition-colors">
-          <img src="/dragon.png" alt="Logo XPACT" width={28} height={28} className="w-7 h-7 object-contain" />
-          <span className="font-display text-2xl font-extrabold tracking-tight">XPACT</span>
-        </Link>
-        <Link href="/login" className="text-sm font-medium text-[#E8A317] hover:text-[#F2F2F0] py-2">
-          Pakai Demo Cepat
-        </Link>
+    <main className="relative min-h-screen flex flex-col items-center justify-center p-4 overflow-hidden">
+      
+      {/* 🔥 2. BACKGROUND 2 ALAM (SIANG & MALAM) 🔥 */}
+      <div className="absolute inset-0 z-0 bg-blue-200 dark:bg-[#0B1026] transition-colors duration-500">
+        <Image
+          src="/login-light.png" 
+          alt="Register Background Day"
+          fill
+          className="object-cover object-center block dark:hidden"
+          priority
+        />
+        <Image
+          src="/login-bg.png" 
+          alt="Register Background Night"
+          fill
+          className="object-cover object-center hidden dark:block"
+          priority
+        />
+        <div className="absolute inset-0 bg-white/10 dark:bg-black/20 transition-colors duration-500"></div>
       </div>
 
-      <section className="mx-auto w-full max-w-[480px] my-10 bg-[#171614] p-7 sm:p-9 xp-chamfer-lg">
-        <h1 className="font-display text-3xl font-extrabold text-[#F2F2F0]">Buat akun XPACT</h1>
-        <p className="mt-1.5 text-sm text-[#A6A096]">
-          Pilih peran Anda untuk mulai mengerjakan atau mempublikasikan misi UMKM.
-        </p>
+      {/* 🔥 3. TOMBOL SAKLAR DEWA 🔥 */}
+      <div className="absolute bottom-8 right-8 z-20 bg-white/50 dark:bg-black/60 backdrop-blur-md hover:scale-110 p-1.5 rounded-full transition-all shadow-lg border border-white/20 dark:border-gray-700">
+        <ThemeToggle />
+      </div>
 
-        {/* Role Selector */}
-        <div role="group" aria-label="Pilih peran akun" className="mt-6 grid grid-cols-2 gap-2 bg-[#0E0D0C] p-1.5">
-          <button
-            type="button"
-            aria-pressed={role === 'STUDENT'}
-            onClick={() => setRole('STUDENT')}
-            className={`py-2.5 text-sm font-bold transition-colors cursor-pointer ${
-              role === 'STUDENT' ? 'bg-[#E8A317] text-[#0E0D0C]' : 'text-[#A6A096] hover:text-[#F2F2F0]'
-            }`}
-          >
-            Siswa SMK
-          </button>
-          <button
-            type="button"
-            aria-pressed={role === 'UMKM'}
-            onClick={() => setRole('UMKM')}
-            className={`py-2.5 text-sm font-bold transition-colors cursor-pointer ${
-              role === 'UMKM' ? 'bg-[#E8A317] text-[#0E0D0C]' : 'text-[#A6A096] hover:text-[#F2F2F0]'
-            }`}
-          >
-            Mitra UMKM
-          </button>
+      {/* KONTEN UTAMA */}
+      <div className="relative z-10 flex flex-col items-center w-full max-w-md mt-4">
+        
+        {/* HEADER */}
+        <div className="text-center mb-6 flex flex-col items-center">
+          <div className="flex items-center gap-3 mb-2">
+            <div className="w-10 h-10">
+              <img src="/dragon.png" alt="Logo" />
+            </div>
+            {/* Teks XPACT bisa ganti warna Hitam/Putih */}
+            <h1 className="font-pixel text-4xl text-gray-900 dark:text-white tracking-widest mt-2 drop-shadow-md transition-colors">XPACT</h1>
+          </div>
         </div>
 
-        {errorMsg && (
-          <div role="alert" className="mt-5 p-3.5 bg-[#2B1717] text-[#FCA5A5] text-sm">
-            {errorMsg}
+        {/* CARD FORM PUTIH (GAK DISENTUH SAMA SEKALI) */}
+        <div className="bg-white w-full rounded-2xl p-8 shadow-2xl">
+          
+          {/* TOGGLE ROLE (SISWA / UMKM) */}
+          <div className="flex bg-gray-100 rounded-lg p-1 mb-5 mx-auto max-w-50">
+            <button
+              type="button"
+              onClick={() => setRole('STUDENT')}
+              className={`flex-1 py-1.5 text-xs font-bold rounded-md transition-all ${
+                role === 'STUDENT' ? 'bg-white text-[#3B82F6] shadow-sm' : 'text-gray-400 hover:text-gray-600'
+              }`}
+            >
+              SISWA
+            </button>
+            <button
+              type="button"
+              onClick={() => setRole('UMKM')}
+              className={`flex-1 py-1.5 text-xs font-bold rounded-md transition-all ${
+                role === 'UMKM' ? 'bg-white text-[#3B82F6] shadow-sm' : 'text-gray-400 hover:text-gray-600'
+              }`}
+            >
+              UMKM
+            </button>
           </div>
-        )}
 
-        <form onSubmit={handleRegister} className="mt-6 flex flex-col gap-4">
-          {role === 'STUDENT' ? (
-            <div>
-              <label htmlFor="reg-name" className="block text-sm font-semibold text-[#F2F2F0] mb-1.5">
-                Nama lengkap
-              </label>
-              <input
-                id="reg-name"
-                type="text"
-                placeholder="Nama lengkap Anda"
-                value={nama}
-                onChange={(e) => setNama(e.target.value)}
-                required
-                className="w-full px-4 py-3 bg-[#0E0D0C] border border-[#2A2723] text-[#F2F2F0] placeholder-[#736E66] text-sm focus:border-[#E8A317]"
-              />
+          {errorMsg && (
+            <div className="mb-4 p-3 bg-red-100 text-red-600 border border-red-300 rounded-md text-sm font-semibold text-center">
+              {errorMsg}
             </div>
-          ) : (
-            <>
-              <div>
-                <label htmlFor="reg-biz" className="block text-sm font-semibold text-[#F2F2F0] mb-1.5">
-                  Nama usaha
-                </label>
-                <input
-                  id="reg-biz"
-                  type="text"
-                  placeholder="Contoh: Kedai Kopi Nusantara"
-                  value={namaBisnis}
-                  onChange={(e) => setNamaBisnis(e.target.value)}
-                  required
-                  className="w-full px-4 py-3 bg-[#0E0D0C] border border-[#2A2723] text-[#F2F2F0] placeholder-[#736E66] text-sm focus:border-[#E8A317]"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="reg-cat" className="block text-sm font-semibold text-[#F2F2F0] mb-1.5">
-                  Bidang usaha
-                </label>
-                <select
-                  id="reg-cat"
-                  value={kategoriBisnis}
-                  onChange={(e) => setKategoriBisnis(e.target.value)}
-                  className="w-full px-4 py-3 bg-[#0E0D0C] border border-[#2A2723] text-[#F2F2F0] text-sm focus:border-[#E8A317]"
-                >
-                  <option value="F&B">Kuliner & Minuman (F&B)</option>
-                  <option value="Retail">Retail & Toko</option>
-                  <option value="Jasa">Jasa & Layanan</option>
-                  <option value="Kreatif">Kerajinan & Kreatif</option>
-                </select>
-              </div>
-
-              <div>
-                <label htmlFor="reg-loc" className="block text-sm font-semibold text-[#F2F2F0] mb-1.5">
-                  Kota / Lokasi
-                </label>
-                <input
-                  id="reg-loc"
-                  type="text"
-                  placeholder="Contoh: Surabaya, Jawa Timur"
-                  value={lokasi}
-                  onChange={(e) => setLokasi(e.target.value)}
-                  required
-                  className="w-full px-4 py-3 bg-[#0E0D0C] border border-[#2A2723] text-[#F2F2F0] placeholder-[#736E66] text-sm focus:border-[#E8A317]"
-                />
-              </div>
-            </>
           )}
 
-          <div>
-            <label htmlFor="reg-email" className="block text-sm font-semibold text-[#F2F2F0] mb-1.5">
-              Email
-            </label>
+          {/* FORM INPUT DINAMIS */}
+          <form onSubmit={handleRegister} className="flex flex-col gap-4">
+            
+            {role === 'STUDENT' ? (
+              <>
+                <input
+                  type="text"
+                  placeholder="Nama Lengkap"
+                  value={nama}
+                  onChange={(e) => setNama(e.target.value)}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#3B82F6] text-black placeholder-gray-400 font-medium text-sm"
+                  required
+                />
+              </>
+            ) : (
+              <>
+                <input
+                  type="text"
+                  placeholder="Nama Bisnis"
+                  value={namaBisnis}
+                  onChange={(e) => setNamaBisnis(e.target.value)}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#3B82F6] text-black placeholder-gray-400 font-medium text-sm"
+                  required
+                />
+                
+                <select
+                  value={kategoriBisnis}
+                  onChange={(e) => setKategoriBisnis(e.target.value)}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#3B82F6] text-black placeholder-gray-400 font-medium text-sm appearance-none bg-white"
+                  required
+                >
+                  <option value="" disabled>Kategori bisnis</option>
+                  <option value="F&B">Food & Beverage (F&B)</option>
+                  <option value="Jasa">Jasa / Layanan</option>
+                  <option value="Retail">Retail / Toko</option>
+                  <option value="Kreatif">Industri Kreatif</option>
+                </select>
+
+                <input
+                  type="text"
+                  placeholder="Lokasi (Kota/Alamat)"
+                  value={lokasi}
+                  onChange={(e) => setLokasi(e.target.value)}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#3B82F6] text-black placeholder-gray-400 font-medium text-sm"
+                  required
+                />
+              </>
+            )}
+
             <input
-              id="reg-email"
               type="email"
-              autoComplete="email"
-              placeholder="nama@email.com"
+              placeholder="Email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#3B82F6] text-black placeholder-gray-400 font-medium text-sm"
               required
-              className="w-full px-4 py-3 bg-[#0E0D0C] border border-[#2A2723] text-[#F2F2F0] placeholder-[#736E66] text-sm focus:border-[#E8A317]"
             />
-          </div>
-
-          <div>
-            <label htmlFor="reg-pass" className="block text-sm font-semibold text-[#F2F2F0] mb-1.5">
-              Password
-            </label>
             <input
-              id="reg-pass"
               type="password"
-              autoComplete="new-password"
-              placeholder="Minimal 6 karakter"
-              minLength={6}
+              placeholder="Password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#3B82F6] text-black placeholder-gray-400 font-medium text-sm"
               required
-              className="w-full px-4 py-3 bg-[#0E0D0C] border border-[#2A2723] text-[#F2F2F0] placeholder-[#736E66] text-sm focus:border-[#E8A317]"
             />
-          </div>
+            
+            <button 
+              type="submit"
+              disabled={isLoading}
+              className={`text-white text-sm font-bold py-3 px-6 rounded-lg transition-all shadow-[0_4px_0_0_#2563EB] hover:shadow-[0_2px_0_0_#2563EB] hover:translate-y-1 active:translate-y-2 active:shadow-none mt-2 ${
+                isLoading ? 'bg-gray-400 cursor-not-allowed shadow-none' : 'bg-[#3B82F6] hover:bg-blue-600'
+              }`}
+            >
+              {isLoading ? 'Memproses...' : 'Daftar'}
+            </button>
+          </form>
 
-          <button
-            type="submit"
-            disabled={isLoading}
-            className="xp-chamfer w-full bg-[#F2F2F0] text-[#0E0D0C] hover:bg-[#E8A317] disabled:opacity-60 py-3.5 px-6 text-base font-bold transition-colors cursor-pointer mt-2"
-          >
-            {isLoading ? 'Mendaftarkan...' : 'Daftar & Masuk'}
-          </button>
-        </form>
+          {/* FOOTER LINK */}
+          <p className="text-center text-xs text-gray-500 mt-6 font-medium">
+            Sudah punya Akun? <Link href="/login" className="text-[#3B82F6] hover:underline font-bold">Login</Link>
+          </p>
 
-        <p className="mt-6 text-sm text-[#A6A096]">
-          Sudah punya akun?{' '}
-          <Link href="/login" className="text-[#E8A317] hover:text-[#F2F2F0] font-semibold underline underline-offset-4">
-            Masuk di sini
-          </Link>
-        </p>
-      </section>
-
-      <div className="mx-auto w-full max-w-[1120px] text-xs text-[#A6A096]">
-        XPACT · Platform kolaborasi siswa SMK dan UMKM lokal Indonesia
+        </div>
       </div>
     </main>
   );

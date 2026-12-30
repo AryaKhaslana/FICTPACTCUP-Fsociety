@@ -1,218 +1,125 @@
-'use client';
+import React from 'react';
+import Link from 'next/link'; // 🔥 1. WAJIB IMPORT INI BROSKIE!
 
-import React, { useState } from 'react';
-import Link from 'next/link';
-import { formatXp, getInitials } from '@/lib/questMedia';
-
-const PERIODS = [
-  { id: 'all', label: 'Sepanjang masa' },
-  { id: 'month', label: '30 hari terakhir' },
-  { id: 'week', label: '7 hari terakhir' },
-];
-
-export default function LeaderboardList({ initialUsers = [], currentUserId = null }) {
-  const [period, setPeriod] = useState('all');
-  const [users, setUsers] = useState(initialUsers);
-  const [loading, setLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
-
-  const handlePeriodChange = async (nextPeriod) => {
-    if (nextPeriod === period) return;
-    setPeriod(nextPeriod);
-    setLoading(true);
-    setErrorMsg('');
-    try {
-      const res = await fetch(`/api/leaderboard?period=${nextPeriod}`);
-      const json = await res.json();
-      if (res.ok && json.success && Array.isArray(json.data)) {
-        setUsers(json.data);
-      } else {
-        setErrorMsg(json.message || 'Gagal memuat peringkat.');
-      }
-    } catch {
-      setErrorMsg('Gagal terhubung ke server saat mengganti periode.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const topThree = users.slice(0, 3);
-  const currentUserIdx = currentUserId
-    ? users.findIndex((u) => Number(u.id) === Number(currentUserId))
-    : -1;
-  const currentUserEntry = currentUserIdx >= 0 ? { ...users[currentUserIdx], rank: currentUserIdx + 1 } : null;
-
+export default function LeaderboardList({ topUsers = [], currentUser = null }) {
   return (
-    <div className="w-full flex flex-col gap-6">
-      {/* Real working period filter tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#2A2723] pb-3">
-        <div role="tablist" aria-label="Filter periode peringkat" className="flex items-center gap-6">
-          {PERIODS.map((p) => {
-            const active = period === p.id;
-            return (
-              <button
-                key={p.id}
-                role="tab"
-                type="button"
-                aria-selected={active}
-                onClick={() => handlePeriodChange(p.id)}
-                className={`text-sm pb-3 -mb-3.5 transition-colors cursor-pointer border-b-2 ${
-                  active
-                    ? 'text-[#F2F2F0] font-semibold border-[#E8A317]'
-                    : 'text-[#A6A096] hover:text-[#F2F2F0] border-transparent'
-                }`}
-              >
-                {p.label}
-              </button>
-            );
-          })}
-        </div>
-        {loading && <span className="text-xs text-[#A6A096]">Memperbarui peringkat...</span>}
-      </div>
-
-      {errorMsg && (
-        <div role="alert" className="p-3.5 bg-[#2B1717] text-[#FCA5A5] text-sm">
-          {errorMsg}
-        </div>
-      )}
-
-      {/* Top 3 Highlight Strip */}
-      {topThree.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {topThree.map((student, idx) => (
-            <Link
-              key={student.id}
-              href={`/profile/${student.id}`}
-              className={`p-5 flex flex-col justify-between gap-4 transition-colors ${
-                idx === 0
-                  ? 'bg-[#231D12] border border-[#E8A317]'
-                  : 'bg-[#171614] hover:bg-[#1E1D1A]'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span className={`font-display text-2xl font-extrabold tabular-nums ${idx === 0 ? 'text-[#E8A317]' : 'text-[#A6A096]'}`}>
-                  #{idx + 1}
-                </span>
-                <span className="text-[13px] text-[#A6A096] tabular-nums">
-                  {student.questsDone || 0} misi selesai
-                </span>
-              </div>
-
-              <div className="flex items-center gap-3.5">
-                {student.avatarUrl ? (
-                  <img
-                    src={student.avatarUrl}
-                    alt={student.name}
-                    width={44}
-                    height={44}
-                    className="w-11 h-11 object-cover bg-[#23211E] shrink-0"
-                  />
-                ) : (
-                  <span className="w-11 h-11 bg-[#23211E] text-[#E8A317] text-sm font-bold flex items-center justify-center shrink-0">
-                    {getInitials(student.name)}
-                  </span>
-                )}
-                <div className="min-w-0">
-                  <p className="font-display text-base font-bold text-[#F2F2F0] truncate">
-                    {student.name}
-                  </p>
-                  <p className="text-[13px] text-[#A6A096] line-clamp-1">{student.role}</p>
-                </div>
-              </div>
-
-              <div className="pt-3 border-t border-[#2A2723] flex items-center justify-between text-sm">
-                <span className="text-[13px] text-[#A6A096]">Level {student.level || 1}</span>
-                <span className="font-bold text-[#E8A317] tabular-nums">
-                  {formatXp(student.xp)}
-                </span>
-              </div>
-            </Link>
-          ))}
-        </div>
-      )}
-
-      {/* Full Clean Rankings Table */}
-      {users.length === 0 ? (
-        <div className="bg-[#171614] p-10 text-center">
-          <p className="text-base font-semibold text-[#F2F2F0]">Belum ada siswa pada periode ini</p>
-          <p className="mt-1 text-sm text-[#A6A096]">
-            Selesaikan dan verifikasi misi UMKM untuk tampil di papan peringkat.
+    // 🔥 BUNGKUSAN DEWA (FRAGMENT) BIAR BAR KUNING BEBAS DARI PENJARA Z-INDEX 🔥
+    <>
+      {/* BAGIAN ATAS (LIST & HEADER) TETEP RELATIVE */}
+      <div className="w-full flex flex-col items-center pt-24 mt-12 pb-32 relative z-10">
+        
+        {/* 2. HEADER LEADERBOARD HERO */}
+        <div className="text-center mb-10 px-4">
+          <h2 className="text-4xl md:text-5xl font-pixel font-black text-white uppercase tracking-widest drop-shadow-[0_4px_4px_rgba(0,0,0,0.5)] mb-4">
+            LEADERBOARD <span className="text-green-500 text-shadow-sm">HERO</span>
+          </h2>
+          <p className="text-xs md:text-sm text-gray-400 max-w-xl mx-auto italic leading-relaxed">
+            "Bukan sekadar kode dan desain, ini tentang menyelamatkan roda ekonomi dari ambang kehancuran. Angkat senjatamu, Pahlawan!"
+            <br/><span className="font-bold text-gray-500">- Guild Master Fsociety.</span>
           </p>
         </div>
-      ) : (
-        <div className="bg-[#171614] overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-[#2A2723] text-[13px] text-[#A6A096]">
-                <th className="py-3 px-5 font-medium w-16">Rank</th>
-                <th className="py-3 px-4 font-medium">Siswa</th>
-                <th className="py-3 px-4 font-medium text-right hidden sm:table-cell">Misi Selesai</th>
-                <th className="py-3 px-5 font-medium text-right">Total XP</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#2A2723] text-sm">
-              {users.map((u, idx) => {
-                const isSelf = currentUserId && Number(u.id) === Number(currentUserId);
-                return (
-                  <tr
-                    key={u.id}
-                    className={`hover:bg-[#1E1D1A] transition-colors ${isSelf ? 'bg-[#1D1A14]' : ''}`}
-                  >
-                    <td className="py-3.5 px-5 font-semibold text-[#A6A096] tabular-nums">
-                      #{idx + 1}
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <Link href={`/profile/${u.id}`} className="flex items-center gap-3 group">
-                        {u.avatarUrl ? (
-                          <img src={u.avatarUrl} alt={u.name} width={32} height={32} className="w-8 h-8 object-cover bg-[#23211E] shrink-0" />
-                        ) : (
-                          <span className="w-8 h-8 bg-[#23211E] text-[#E8A317] text-xs font-bold flex items-center justify-center shrink-0">
-                            {getInitials(u.name)}
-                          </span>
-                        )}
-                        <div className="min-w-0">
-                          <p className="font-semibold text-[#F2F2F0] group-hover:text-[#E8A317] transition-colors truncate">
-                            {u.name} {isSelf ? '(Anda)' : ''}
-                          </p>
-                          <p className="text-[13px] text-[#A6A096] truncate max-w-md">{u.role}</p>
-                        </div>
-                      </Link>
-                    </td>
-                    <td className="py-3.5 px-4 text-right text-[#D6CFC2] tabular-nums hidden sm:table-cell">
-                      {u.questsDone || 0}
-                    </td>
-                    <td className="py-3.5 px-5 text-right font-bold text-[#E8A317] tabular-nums">
-                      {formatXp(u.xp)}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
 
-      {currentUserEntry && (
-        <div className="bg-[#231D12] border border-[#E8A317] px-5 py-4 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <span className="font-display text-xl font-extrabold text-[#E8A317] tabular-nums">
-              #{currentUserEntry.rank}
-            </span>
-            <div>
-              <p className="text-sm font-bold text-[#F2F2F0]">Posisi Anda: {currentUserEntry.name}</p>
-              <p className="text-xs text-[#A6A096] tabular-nums">
-                {currentUserEntry.questsDone || 0} misi selesai pada periode terpilih
+        {/* 3. KOTAK LIST TOP PLAYER */}
+        <div className="w-full max-w-4xl bg-[#11131A]/80 backdrop-blur-md border-[2px] border-[#F59E0B]/50 rounded-3xl p-4 md:p-8 shadow-[0_0_40px_rgba(245,158,11,0.15)] relative overflow-hidden">
+          
+          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[80%] h-1 bg-gradient-to-r from-transparent via-[#F59E0B] to-transparent opacity-50"></div>
+
+          <div className="flex flex-col gap-2">
+            {topUsers.length === 0 ? (
+              <p className="text-center text-gray-400 text-sm py-8">
+                Belum ada peringkat tambahan di periode ini.
               </p>
-            </div>
+            ) : topUsers.map((user, index) => {
+              const rank = index + 4;
+              return (
+                // 🔥 2. SULAP <div> JADI <Link> BIAR BISA PINDAH HALAMAN! 🔥
+                <Link 
+                  href={`/profile/${user.id}`} // 👈 Ngarah ke profil musuh
+                  key={user.id || index} 
+                  className="group flex items-center justify-between p-3 md:p-4 rounded-2xl hover:bg-white/10 transition-all duration-300 border-b border-gray-800/50 last:border-0 hover:scale-[1.01] cursor-pointer"
+                >
+                  <div className="flex items-center gap-4 md:gap-6">
+                    <div className="w-10 flex justify-center">
+                      <span className="font-black text-xl text-gray-500 group-hover:text-white transition-colors">#{rank}</span>
+                    </div>
+                    <div className="w-12 h-12 md:w-14 md:h-14 rounded-full bg-gray-800 overflow-hidden border-2 border-gray-600 group-hover:border-[#F59E0B] transition-colors">
+                      <img 
+                        src={user.avatarUrl || `https://api.dicebear.com/7.x/adventurer/svg?seed=${user.name}`} 
+                        alt={user.name} 
+                        className="w-full h-full object-cover" 
+                      />
+                    </div>
+                    <div className="flex flex-col justify-center">
+                      <p className="font-bold text-white text-base md:text-lg tracking-wide line-clamp-1 group-hover:text-[#F59E0B] transition-colors">
+                        {user.name}
+                      </p>
+                      <p className="text-[10px] md:text-xs text-gray-400 font-medium uppercase tracking-wider line-clamp-1 mt-0.5">
+                        {user.role || 'Pahlawan Baru'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-4 md:gap-8">
+                    <span className="text-xs md:text-sm text-gray-400 hidden md:block font-medium">
+                      {user.questsDone || 0} Quest Selesai
+                    </span>
+                    <div className="bg-[#1E293B] border border-gray-700 px-4 py-2 rounded-xl flex items-center gap-2 group-hover:border-[#F59E0B]/50 transition-colors">
+                      <span className="text-[#F59E0B] font-black text-xs md:text-sm whitespace-nowrap drop-shadow-sm">
+                        + {user.xp || 0} XP
+                      </span>
+                    </div>
+                  </div>
+                </Link>
+              );
+            })}
           </div>
-          <Link
-            href="/profile"
-            className="text-sm font-bold text-[#E8A317] hover:text-[#F2F2F0] tabular-nums"
-          >
-            {formatXp(currentUserEntry.xp)}
+        </div>
+      </div>
+
+      {/* 🔥 4. STICKY BAR CURRENT USER (DI LUAR PENJARA!) 🔥 */}
+      {currentUser && (
+        <div className="fixed bottom-0 left-0 w-full z-[9999] flex justify-center pb-6 px-4 pointer-events-none">
+          
+          {/* 🔥 3. STICKY BAR JUGA DIBIKIN BISA DIKLIK NGARAH KE PROFIL SENDIRI 🔥 */}
+          <Link href="/profile" className="w-full max-w-4xl bg-gradient-to-r from-[#D97706] to-[#F59E0B] rounded-2xl p-4 flex items-center justify-between shadow-[0_-15px_40px_rgba(245,158,11,0.25)] pointer-events-auto border-t border-yellow-300/30 transform transition-transform hover:-translate-y-1 cursor-pointer">
+            
+            <div className="flex items-center gap-4 md:gap-6">
+              <span className="font-black text-3xl text-black/80 drop-shadow-md w-12 text-center">
+                #{currentUser.rank}
+              </span>
+              
+              <div className="w-12 h-12 md:w-14 md:h-14 rounded-full bg-white overflow-hidden border-2 border-black/80 shadow-inner">
+                <img 
+                  src={currentUser.avatarUrl || `https://api.dicebear.com/7.x/adventurer/svg?seed=${currentUser.name}`} 
+                  alt="You" 
+                  className="w-full h-full object-cover" 
+                />
+              </div>
+              
+              <div className="flex flex-col">
+                <p className="font-black text-black text-base md:text-lg tracking-wide">
+                  {currentUser.name}
+                </p>
+                <p className="text-[10px] md:text-xs text-black/70 font-bold uppercase tracking-widest hidden md:block">
+                  Peringkat Kamu
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-4 md:gap-8 pr-2">
+              <span className="text-xs md:text-sm text-black/80 font-bold hidden sm:block">
+                {currentUser.questsDone || 0} Quest Selesai
+              </span>
+              
+              <div className="bg-black/90 px-5 md:px-6 py-2 md:py-2.5 rounded-xl border border-white/10 shadow-inner">
+                <span className="text-[#F59E0B] font-black text-xs md:text-sm whitespace-nowrap tracking-wider">
+                  + {currentUser.xp || 0} XP
+                </span>
+              </div>
+            </div>
+
           </Link>
         </div>
       )}
-    </div>
+    </>
   );
 }

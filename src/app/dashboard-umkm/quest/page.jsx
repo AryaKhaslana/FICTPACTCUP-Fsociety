@@ -7,30 +7,28 @@ import { getUmkmDashboardData } from '@/lib/dataService';
 import NavbarUMKM from '../../components/NavbarUMKM/NavbarUMKM';
 import KanbanBoard from './KanbanBoard';
 
-export const metadata = {
-  title: 'Kelola Misi UMKM | XPACT',
-};
-
 export default async function QuestPage() {
   const session = await getSessionUser();
   if (!session || !session.id) {
     redirect('/login');
   }
 
-  const data = await getUmkmDashboardData(session.id);
-  if (!data || !data.userData) {
+  const dashboard = await getUmkmDashboardData(session.id);
+  if (!dashboard?.userData) {
     redirect('/login');
   }
-  if (data.userData.role === 'STUDENT' || data.userData.role === 'SISWA') {
+
+  const { userData, quests } = dashboard;
+  if (userData.role === 'STUDENT' || userData.role === 'SISWA') {
     redirect('/dashboard-siswa');
   }
 
   return (
-    <div className="min-h-screen bg-[#0E0D0C] text-[#F2F2F0] pb-20">
-      <NavbarUMKM userName={data.userData.username} userAvatar={data.userData.avatarUrl} />
-      <main className="mx-auto max-w-[1200px] px-4 sm:px-6 pt-8">
-        <KanbanBoard quests={data.quests} />
-      </main>
-    </div>
+    <main className="min-h-screen bg-[#040414] text-white pb-16">
+      <NavbarUMKM userName={userData.username} userAvatar={userData.avatarUrl} />
+      <div className="max-w-7xl mx-auto px-4 mt-8">
+        <KanbanBoard quests={quests} />
+      </div>
+    </main>
   );
 }

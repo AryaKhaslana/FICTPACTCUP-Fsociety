@@ -1,103 +1,113 @@
 'use client';
 
 import React, { useState } from 'react';
-import Link from 'next/link';
-import { formatXp } from '@/lib/questMedia';
+import { Lock } from 'lucide-react';
 import AchievementModal from './AchievementModal';
 
-const SKILL_TRACKS = [
-  { key: 'UI/UX Design', desc: 'Menu digital, antarmuka aplikasi, dan prototipe mobile-first.' },
-  { key: 'Web Development', desc: 'Landing page katalog UMKM, integrasi pesanan, dan performa web.' },
-  { key: 'Desain Grafis', desc: 'Logo, label kemasan cetak, stiker gerobak, dan poster promo.' },
-  { key: 'Video Editing', desc: 'Video reels promosi produk kuliner dan profil usaha singkat.' },
-];
-
-export default function SkillTree({ studentProgress = [], approvedSubmissions = [] }) {
-  const [selectedSkill, setSelectedSkill] = useState(null);
-
-  const progressMap = new Map(
-    studentProgress.map((p) => [(p.skill?.name || '').toLowerCase(), p])
+// Komponen mini buat tiap kotak skill (Node)
+const SkillNode = ({ title, isLocked, iconText, customIcon, onClick }) => {
+  return (
+    <div onClick={onClick} className="flex flex-col items-center gap-2 group cursor-pointer z-10">
+      <div className={`w-14 h-14 md:w-16 md:h-16 rounded-2xl flex items-center justify-center transition-all duration-300
+        ${isLocked 
+          ? 'bg-[#1a1d24] border-2 border-gray-600/50 opacity-70' 
+          : 'bg-[#11131A] border-2 border-[#F59E0B] shadow-[0_0_15px_rgba(245,158,11,0.3)] hover:scale-110 hover:border-white'
+        }`}
+      >
+        {isLocked ? (
+          <Lock className="text-gray-500" size={24} />
+        ) : customIcon ? (
+            customIcon // Buat kalau lu mau masukin tag <img> logo beneran
+        ) : (
+          <span className="font-bold text-white text-xs md:text-sm text-center px-1">{iconText}</span>
+        )}
+      </div>
+      
+      {/* Label di bawah/atas ikon (Opsional kalau lu mau kasih teks) */}
+      {title && (
+        <span className="text-[10px] md:text-xs font-semibold text-gray-300 bg-[#000010]/90 px-2 py-1 rounded-md mt-1 border border-gray-800">
+          {title}
+        </span>
+      )}
+    </div>
   );
+};
 
-  const tracks = SKILL_TRACKS.map((track) => {
-    const found = progressMap.get(track.key.toLowerCase());
-    const xp = found?.currentXp || 0;
-    const level = found?.level || Math.floor(xp / 1000) + 1;
-    const nextTarget = level * 1000;
-    const pct = Math.min(100, Math.round(((xp % 1000) / 1000) * 100));
-    return {
-      ...track,
-      xp,
-      level,
-      nextTarget,
-      pct: xp > 0 && pct === 0 ? 100 : pct,
-    };
-  });
+export default function SkillTree() {
 
-  const totalXp = tracks.reduce((sum, t) => sum + t.xp, 0);
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
   return (
-    <div className="space-y-8">
-      <section className="bg-[#171614] border border-[#2A2723] p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <p className="text-sm text-[#A6A096]">Total XP Terverifikasi</p>
-          <p className="mt-1 font-display text-3xl font-extrabold text-[#E8A317] tabular-nums">
-            {formatXp(totalXp)}
-          </p>
+    <div className="w-full relative min-h-[900px] flex flex-col items-center rounded-3xl overflow-hidden border border-[#A8A8A8]-800 bg-[#060916]">
+      {/* KONTEN UTAMA DITUMPUK DI ATAS POHON */}
+      <div className="relative z-10 w-full h-full flex flex-col items-center pt-8 pb-12 px-4">
+        
+        {/* 1. DIAMOND ATAS (Titik Awal) */}
+        <div className="mb-10 relative flex justify-center items-center mb-20 mt-15">
+          <div className="w-20 h-20 md:w-24 md:h-24 bg-gradient-to-br from-[#F59E0B] to-[#B45309] border-4 border-[#11131A] shadow-[0_0_40px_rgba(245,158,11,0.6)] rotate-45 flex items-center justify-center overflow-hidden rounded-md">
+             {/* Tekstur/Pattern di dalem diamond */}
+             <div className="-rotate-45 w-full h-full opacity-40 bg-[url('https://www.transparenttextures.com/patterns/stardust.png')]"></div>
+          </div>
         </div>
-        <div className="text-sm text-[#D6CFC2]">
-          Misi disetujui:{' '}
-          <span className="font-bold text-[#F2F2F0] tabular-nums">
-            {approvedSubmissions.length}
-          </span>
+
+        {/* 2. LABEL KATEGORI (Coding, Design, Editing) */}
+        <div className="grid grid-cols-3 w-full max-w-3xl gap-4 md:gap-12 mb-10">
+           <div className="flex justify-center">
+              <span className="bg-[#D97706] text-[#000010] font-bold px-4 md:px-8 py-1.5 md:py-2 rounded-xl shadow-lg text-xs md:text-sm">Coding</span>
+           </div>
+           <div className="flex justify-center">
+              <span className="bg-[#D97706] text-[#000010] font-bold px-4 md:px-8 py-1.5 md:py-2 rounded-xl shadow-lg text-xs md:text-sm">Design</span>
+           </div>
+           <div className="flex justify-center">
+              <span className="bg-[#D97706] text-[#000010] font-bold px-4 md:px-8 py-1.5 md:py-2 rounded-xl shadow-lg text-xs md:text-sm">Editing</span>
+           </div>
         </div>
-        <Link
-          href="/quest"
-          className="xp-chamfer bg-[#F2F2F0] text-[#0E0D0C] hover:bg-[#E8A317] px-5 py-2.5 text-sm font-bold transition-colors self-start sm:self-auto"
-        >
-          Cari Misi Berikutnya
-        </Link>
-      </section>
 
-      <section aria-label="Daftar cabang keahlian" className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {tracks.map((track) => (
-          <button
-            key={track.key}
-            type="button"
-            onClick={() => setSelectedSkill(track)}
-            className="text-left bg-[#171614] border border-[#2A2723] hover:border-[#E8A317] p-6 transition-colors cursor-pointer"
-          >
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2 className="font-display text-lg font-bold text-[#F2F2F0]">{track.key}</h2>
-                <p className="mt-1 text-xs text-[#A6A096] leading-relaxed">{track.desc}</p>
-              </div>
-              <span className="text-sm font-bold text-[#E8A317] tabular-nums shrink-0">
-                Level {track.level}
-              </span>
-            </div>
+        {/* 3. NODE CABANG (Berjejer 3 Kolom ke Bawah) */}
+       {/* 3. NODE CABANG (Berjejer 3 Kolom ke Bawah) */}
+        <div className="grid grid-cols-3 gap-4 md:gap-12 w-full max-w-3xl flex-1">
+          
+          {/* KOLOM KIRI: CODING */}
+          <div className="flex flex-col items-center gap-10 md:gap-16">
+            <SkillNode title="Dasar HTML/CSS" iconText="HTML5" onClick={() => setIsModalOpen(true)}/>
+            <SkillNode title="JavaScript" iconText="JS" />
+            <SkillNode title="Next.js Mastery" iconText="Next.js" />
+          </div>
 
-            <div className="mt-5">
-              <div className="flex items-center justify-between text-xs text-[#A6A096] mb-1.5 tabular-nums">
-                <span>{formatXp(track.xp)}</span>
-                <span>Target berikutnya: {formatXp(track.nextTarget)}</span>
-              </div>
-              <div className="w-full h-2 bg-[#23211E] overflow-hidden">
-                <div
-                  className="h-full bg-[#E8A317]"
-                  style={{ width: `${track.xp === 0 ? 0 : Math.max(8, track.pct)}%` }}
-                />
-              </div>
-            </div>
-          </button>
-        ))}
-      </section>
+          {/* KOLOM TENGAH: DESIGN */}
+          <div className="flex flex-col items-center gap-10 md:gap-16">
+            <SkillNode title="Dasar UI/UX" iconText="Dasar" />
+            <SkillNode title="UI/UX Master" iconText="Figma" />
+            <SkillNode title="3D Design" iconText="3D" />
+          </div>
 
-      <AchievementModal
-        isOpen={Boolean(selectedSkill)}
-        onClose={() => setSelectedSkill(null)}
-        skill={selectedSkill}
+          {/* KOLOM KANAN: EDITING */}
+          <div className="flex flex-col items-center gap-10 md:gap-16">
+            <SkillNode title="Dasar edit" iconText="Dasar" />
+            <SkillNode title="Video FX" iconText="CC/AM" />
+            <SkillNode title="3D editing" isLocked={true} />
+          </div>
+
+        </div>
+
+        {/* 4. GEMBOK DI AKAR POHON */}
+        <div className="mt-12 mb-8 flex justify-center w-full">
+          <div className="w-16 h-16 md:w-20 md:h-20 bg-[#1a1d24]/90 rounded-2xl border-2 border-gray-600 flex items-center justify-center shadow-[0_0_20px_rgba(0,0,0,0.8)] backdrop-blur-sm">
+            <Lock className="text-[#F59E0B]" size={32} />
+          </div>
+        </div>
+
+        {/* 5. TOMBOL CARI MISI */}
+        <button className="bg-[#F59E0B] hover:bg-[#D97706] text-[#000010] font-black text-lg mt-15 md:text-xl px-12 py-3 md:py-4 rounded-2xl shadow-[0_0_20px_rgba(245,158,11,0.3)] transition-all hover:scale-105 active:scale-95 border border-[#F59E0B]">
+          CARI MISI
+        </button>
+
+        <AchievementModal 
+        isOpen={isModalOpen} 
+        onClose={() => setIsModalOpen(false)} 
       />
+
+      </div>
     </div>
   );
 }

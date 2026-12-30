@@ -13,8 +13,7 @@ export default function ProfileClient({ userData }) {
   // 🔥 2. TARIK KATEGORI BISNIS (Pastikan select 'kategoriBisnis' di page.jsx Prisma lu) 🔥
   const kategoriKlien = userData?.kategoriBisnis || "Kategori Belum Diatur";
   
-  // 3. Tarik Cover URL (kalo lu udah nambahin di DB nanti, sementari pakai placeholder)
-  const coverUrl = userData?.coverUrl || "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&q=80&w=1000";
+  const coverUrl = userData?.coverUrl || "/photos/kopium-cafe.jpg";
 
   return (
     <div className="bg-[#1A1F32] rounded-2xl overflow-hidden border border-gray-700/50 shadow-2xl">

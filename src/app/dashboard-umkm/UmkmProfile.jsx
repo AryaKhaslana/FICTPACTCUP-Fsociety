@@ -21,7 +21,7 @@ export default function UmkmProfile({ user, misiAktifCount, misiSelesaiCount }) 
   return (
     <section className="bg-[#060916] border-1 border-gray-400 rounded-2xl p-6 shadow-[0_0_40px_rgba(0,0,0,0.7)] flex flex-col gap-4">
       <div className="flex items-center gap-4">
-        <div className="relative w-16 h-16 rounded-full overflow-hidden bg-gradient-to-br from-[#f79e00] to-[#ff4d00] border border-white/20">
+        <div className="relative w-16 h-16 shrink-0 rounded-full overflow-hidden bg-gradient-to-br from-[#f79e00] to-[#ff4d00] border border-white/20">
           <img
             src={avatarSrc}
             alt={`Foto ${namaUmkm}`}
@@ -29,9 +29,9 @@ export default function UmkmProfile({ user, misiAktifCount, misiSelesaiCount }) 
           />
         </div>
 
-        <div className="flex flex-col gap-1">
-          <h2 className="text-lg md:text-xl font-semibold truncate w-40">{namaUmkm}</h2>
-          <span className=" items-center font-medium py-1 text-[12px] uppercase tracking-wide text-[#f79e00]">
+        <div className="flex flex-col gap-1 min-w-0 flex-1">
+          <h2 className="text-lg md:text-xl font-semibold leading-snug line-clamp-2">{namaUmkm}</h2>
+          <span className="items-center font-medium py-0.5 text-[12px] uppercase tracking-wide text-[#f79e00]">
             {kategori}
           </span>
         </div>

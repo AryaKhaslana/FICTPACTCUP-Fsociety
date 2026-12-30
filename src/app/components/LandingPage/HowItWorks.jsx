@@ -14,10 +14,11 @@ const HowItWorks = () => {
   useEffect(() => {
     const word = words[currentWordIndex];
     const typingSpeed = isDeleting ? 100 : 150;
+    let innerTimeout;
 
     const timeout = setTimeout(() => {
       if (!isDeleting && currentText === word) {
-        setTimeout(() => setIsDeleting(true), 2000);
+        innerTimeout = setTimeout(() => setIsDeleting(true), 2000);
       } else if (isDeleting && currentText === "") {
         setIsDeleting(false);
         setCurrentWordIndex((prev) => (prev + 1) % words.length);
@@ -26,8 +27,11 @@ const HowItWorks = () => {
       }
     }, typingSpeed);
 
-    return () => clearTimeout(timeout);
-  }, [currentText, isDeleting, currentWordIndex]); 
+    return () => {
+      clearTimeout(timeout);
+      if (innerTimeout) clearTimeout(innerTimeout);
+    };
+  }, [currentText, isDeleting, currentWordIndex]);
 
   return (
     // 🔥 Tambahin overflow-x-hidden di bungkusan paling luar biar aman dari scroll bocor
@@ -136,7 +140,7 @@ const HowItWorks = () => {
 
           <Link
             href="/register"
-            className="mt-2 md:mt-4 px-8 md:px-10 py-4 md:py-3 bg-[#FFB800] hover:bg-[#E6A600] text-black font-bold text-base md:text-lg rounded-xl transition-all shadow-[0_4px_0_0_#996E00] hover:shadow-[0_2px_0_0_#996E00] hover:translate-y-1 active:translate-y-2 active:shadow-none uppercase tracking-wide inline-block"
+            className="mt-2 md:mt-4 px-8 md:px-10 py-4 md:py-3 bg-[#FFB800] hover:bg-[#E6A600] text-black font-bold text-base md:text-lg rounded-xl transition-all shadow-[0_4px_0_0_#996E00] hover:shadow-[0_2px_0_0_#996E00] hover:translate-y-1 active:translate-y-2 active:shadow-none uppercase tracking-wide"
           >
             Start Adventure for Free
           </Link>

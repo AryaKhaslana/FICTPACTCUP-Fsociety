@@ -1,41 +1,50 @@
-import { Bricolage_Grotesque, Plus_Jakarta_Sans } from 'next/font/google';
+import { Poppins, Press_Start_2P } from 'next/font/google';
 import './globals.css';
-import { ThemeProvider } from './components/ThemeProvider';
+// 🔥 1. IMPORT THEME PROVIDER (Pastiin path-nya bener ya, sesuain sama folder lu)
+import { ThemeProvider } from './components/ThemeProvider'; 
 
-const displayFont = Bricolage_Grotesque({
+// 1. Setup Font Utama (Bacaan)
+const poppins = Poppins({
   subsets: ['latin'],
-  weight: ['500', '600', '700', '800'],
-  variable: '--font-display',
-  display: 'swap',
+  weight: ['400', '500', '600', '700'], 
+  variable: '--font-poppins', 
 });
 
-const bodyFont = Plus_Jakarta_Sans({
+// 2. Setup Font Tema Game (Heading/XP)
+const pixelFont = Press_Start_2P({
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-body',
-  display: 'swap',
+  weight: ['400'], 
+  variable: '--font-pixel',
 });
 
 export const metadata = {
-  title: 'XPACT | Misi UMKM Nyata untuk Siswa SMK',
-  description:
-    'Platform kolaborasi yang menghubungkan siswa SMK dengan kebutuhan desain, website, dan konten UMKM lokal Indonesia.',
+  // 1. Ganti Teks Judul di Tab
+  title: 'XPACT - Petualangan UMKM Dimulai!', 
+  description: 'Platform Gamifikasi UMKM untuk Siswa Hebat',
+  
+  // 2. Ganti Ikon di Tab (Favicon)
   icons: {
-    icon: '/dragon.png',
+    icon: '/dragon.png', 
   },
 };
 
 export default function RootLayout({ children }) {
   return (
-    <html
-      lang="id"
-      className={`${displayFont.variable} ${bodyFont.variable} dark`}
-      suppressHydrationWarning
-    >
-      <body className="bg-[#0E0D0C] text-[#F2F2F0] antialiased selection:bg-[#E8A317] selection:text-[#0E0D0C]">
-        <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false}>
+    // 🔥 2. WAJIB TAMBAHIN suppressHydrationWarning DI SINI
+    <html lang="id" className={`${poppins.variable} ${pixelFont.variable}`} suppressHydrationWarning>
+      
+      {/* 🔥 3. CLASS BODY-NYA DIUBAH BIAR BISA TERANG/GELAP! */}
+      <body className="font-poppins bg-gray-50 text-gray-900 dark:bg-[#1E1E1E] dark:text-white antialiased transition-colors duration-300">
+        
+        {/* 🔥 4. BUNGKUS SEMUANYA PAKE THEME PROVIDER */}
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="dark"
+          enableSystem
+        >
           {children}
         </ThemeProvider>
+
       </body>
     </html>
   );

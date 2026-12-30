@@ -34,29 +34,36 @@ export default function Footer() {
             </div>
           </div>
 
-          {/* KOLOM 2: SOCIAL MEDIA */}
+          {/* KOLOM 2: EXPLORE */}
           <div className="flex flex-col gap-4">
-            {/* Judul Kolom: Hitam (Siang), Putih (Malam) */}
-            <h4 className="text-gray-900 dark:text-white font-bold text-sm mb-2 transition-colors">Social media</h4>
+            <h4 className="text-gray-900 dark:text-white font-bold text-sm mb-2 transition-colors">Jelajahi</h4>
             <ul className="flex flex-col gap-3">
-              {['Instagram', 'Facebook', 'Linkedin', 'Github'].map((item) => (
-                <li key={item}>
-                  <Link href="#" className="text-gray-600 dark:text-gray-400 hover:text-[#FFB800] dark:hover:text-[#FFB800] text-sm transition-colors font-medium">
-                    {item}
+              {[
+                { label: 'Papan Misi', href: '/quest' },
+                { label: 'Leaderboard', href: '/leaderboard' },
+                { label: 'Cara Kerja', href: '/#cara-kerja' },
+                { label: 'Tentang Tim', href: '/about' },
+              ].map((item) => (
+                <li key={item.label}>
+                  <Link href={item.href} className="text-gray-600 dark:text-gray-400 hover:text-[#FFB800] dark:hover:text-[#FFB800] text-sm transition-colors font-medium">
+                    {item.label}
                   </Link>
                 </li>
               ))}
             </ul>
           </div>
 
-          {/* KOLOM 3: SUPPORT */}
+          {/* KOLOM 3: AKUN */}
           <div className="flex flex-col gap-4">
-            <h4 className="text-gray-900 dark:text-white font-bold text-sm mb-2 transition-colors">Support</h4>
+            <h4 className="text-gray-900 dark:text-white font-bold text-sm mb-2 transition-colors">Mulai</h4>
             <ul className="flex flex-col gap-3">
-              {['Saweria', 'Paypal'].map((item) => (
-                <li key={item}>
-                  <Link href="#" className="text-gray-600 dark:text-gray-400 hover:text-[#FFB800] dark:hover:text-[#FFB800] text-sm transition-colors font-medium">
-                    {item}
+              {[
+                { label: 'Masuk Akun', href: '/login' },
+                { label: 'Daftar Siswa / UMKM', href: '/register' },
+              ].map((item) => (
+                <li key={item.label}>
+                  <Link href={item.href} className="text-gray-600 dark:text-gray-400 hover:text-[#FFB800] dark:hover:text-[#FFB800] text-sm transition-colors font-medium">
+                    {item.label}
                   </Link>
                 </li>
               ))}
@@ -65,15 +72,18 @@ export default function Footer() {
 
           {/* KOLOM 4: CS CENTER */}
           <div className="flex flex-col gap-4">
-            <h4 className="text-gray-900 dark:text-white font-bold text-sm mb-2 transition-colors">CS center</h4>
+            <h4 className="text-gray-900 dark:text-white font-bold text-sm mb-2 transition-colors">Kontak</h4>
             <ul className="flex flex-col gap-3">
-              {['Contact me', 'Privacy', 'FAQ'].map((item) => (
-                <li key={item}>
-                  <Link href="#" className="text-gray-600 dark:text-gray-400 hover:text-[#FFB800] dark:hover:text-[#FFB800] text-sm transition-colors font-medium">
-                    {item}
-                  </Link>
-                </li>
-              ))}
+              <li>
+                <a href="mailto:xpactsociety@gmail.com" className="text-gray-600 dark:text-gray-400 hover:text-[#FFB800] dark:hover:text-[#FFB800] text-sm transition-colors font-medium">
+                  Email Tim
+                </a>
+              </li>
+              <li>
+                <a href="https://github.com/AryaKhaslana/FICTPACTCUP-Fsociety" target="_blank" rel="noopener noreferrer" className="text-gray-600 dark:text-gray-400 hover:text-[#FFB800] dark:hover:text-[#FFB800] text-sm transition-colors font-medium">
+                  GitHub Repository
+                </a>
+              </li>
             </ul>
           </div>
 

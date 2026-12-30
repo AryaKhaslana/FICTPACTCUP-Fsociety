@@ -1,11 +1,10 @@
 export const dynamic = 'force-dynamic';
 
-import React from 'react';
 import { redirect } from 'next/navigation';
 import { getSessionUser } from '@/lib/auth';
 import { getUserSafe } from '@/lib/dataService';
-import { getInitials } from '@/lib/questMedia';
-import Navbar from '../components/Navbar';
+import NavbarUMKM from '../components/NavbarUMKM/NavbarUMKM';
+import AuthNav from '../components/Navbar/AuthNav';
 import PublicProfileForm from './PublicProfileForm';
 import SecurityForm from './SecurityForm';
 
@@ -24,40 +23,38 @@ export default async function SettingsPage() {
     redirect('/login');
   }
 
-  const roleLabel = user.role === 'UMKM' ? 'Mitra UMKM' : 'Siswa SMK';
+  const avatarSrc =
+    user.avatarUrl ||
+    `https://api.dicebear.com/7.x/pixel-art/svg?seed=${encodeURIComponent(user.username || 'XPACT')}&backgroundColor=transparent`;
 
   return (
-    <div className="min-h-dvh bg-[#0E0D0C] text-[#F2F2F0] pb-24">
-      <Navbar user={user} />
+    <main className="min-h-screen bg-[#040414] text-white pb-20 font-poppins">
+      {user.role === 'UMKM' ? (
+        <NavbarUMKM userName={user.username} userAvatar={user.avatarUrl} />
+      ) : (
+        <AuthNav userName={user.username} userAvatar={user.avatarUrl} />
+      )}
 
-      <main className="mx-auto max-w-[960px] px-4 sm:px-6 pt-8 space-y-8">
-        <header className="flex items-center gap-4 pb-6 border-b border-[#2A2723]">
-          {user.avatarUrl ? (
-            <img
-              src={user.avatarUrl}
-              alt={user.username}
-              width={64}
-              height={64}
-              className="w-16 h-16 object-cover bg-[#23211E] shrink-0"
-            />
-          ) : (
-            <span className="w-16 h-16 bg-[#23211E] text-[#E8A317] font-display text-xl font-bold flex items-center justify-center shrink-0">
-              {getInitials(user.username)}
-            </span>
-          )}
+      <div className="max-w-5xl mx-auto px-6 mt-8">
+        <div className="flex items-center gap-6 mb-12 border-b border-[#1e293b] pb-8">
+          <img
+            src={avatarSrc}
+            alt="Profile"
+            className="w-24 h-24 rounded-full object-cover border-4 border-[#1e293b] shadow-xl bg-[#0F172A]"
+          />
           <div>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#F2F2F0]">
-              Pengaturan Akun
+            <h1 className="text-3xl md:text-4xl font-bold uppercase tracking-wider">
+              {user.username}
             </h1>
-            <p className="mt-1 text-sm text-[#A6A096]">
-              {user.username} · {roleLabel}
+            <p className="text-gray-400 text-sm tracking-widest mt-2 uppercase">
+              YOUR PERSONAL ACCOUNT • <span className="text-[#f59e0b] font-bold">{user.role}</span>
             </p>
           </div>
-        </header>
+        </div>
 
-        <PublicProfileForm userRole={user.role} initialUser={user} />
-        <SecurityForm email={user.email} />
-      </main>
-    </div>
+        <PublicProfileForm userRole={user.role} />
+        <SecurityForm userRole={user.role} />
+      </div>
+    </main>
   );
 }
